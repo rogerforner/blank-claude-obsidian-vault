@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// relevo.mjs: relevo de coordinadores por Herdr (vault v2). Una tarea por sesion: al cerrarla, la sesion se releva.
+// relevo.mjs: relevo de coordinadores por Herdr. Una tarea por sesion: al cerrarla, la sesion se releva.
 // Sin dependencias; Herdr y git se llaman con execFile y argumentos separados.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,8 +21,8 @@ Modos:
   --ayuda
 Opciones: --timeout-arranque MS (def. 60000), --timeout-salida MS (def. 60000, solo --reiniciar-coordinador),
           --workspace <id> (solo --nuevo-coordinador; por defecto, el espacio de trabajo del panel propio)
-Prompt de arranque (fijo): general = "Eres el coordinador general (vault v2). Ejecuta: node sistema/tareas.mjs siguiente";
-  area = "Eres el coordinador de <area> (vault v2). Ejecuta: node ../../sistema/tareas.mjs siguiente" (ruta segun la profundidad).
+Prompt de arranque (fijo): general = "Eres el coordinador general. Ejecuta: node sistema/tareas.mjs siguiente";
+  area = "Eres el coordinador de <area>. Ejecuta: node ../../sistema/tareas.mjs siguiente" (ruta segun la profundidad).
 Freno: si el arbol del area tiene cambios sin commit (git status del area; el general excluye las carpetas de las areas),
   no se releva ni se reinicia: sale 10 y lo dice.
 Salidas: 0 bien; 1 error interno; 2 uso; 3 entorno (fuera de Herdr, sin servidor, sin git o sin tareas.db);
@@ -60,9 +60,9 @@ function herdrAsync(args, { timeout = 30000 } = {}) {
 // ---------- prompt, nombres y ambito ----------
 
 export function promptArranque(area, ruta) {
-  if (area === 'general' || ruta === '.') return 'Eres el coordinador general (vault v2). Ejecuta: node sistema/tareas.mjs siguiente';
+  if (area === 'general' || ruta === '.') return 'Eres el coordinador general. Ejecuta: node sistema/tareas.mjs siguiente';
   const prof = ruta.split('/').filter(Boolean).length;
-  return 'Eres el coordinador de ' + area + ' (vault v2). Ejecuta: node ' + '../'.repeat(prof) + 'sistema/tareas.mjs siguiente';
+  return 'Eres el coordinador de ' + area + '. Ejecuta: node ' + '../'.repeat(prof) + 'sistema/tareas.mjs siguiente';
 }
 export const nombreAgente = (fila) => (fila.sesion_herdr || (fila.ruta === '.' ? 'general' : path.basename(fila.ruta)));
 
@@ -301,8 +301,8 @@ async function prueba(rojo) {
     const casos = [
       ['--ayuda sale 0 y nombra los tres modos', () => { const r = run(['--ayuda'], d); afirma(r.code === 0 && /--lanzar/.test(r.out) && /--reiniciar-coordinador/.test(r.out) && /--nuevo-coordinador/.test(r.out), 'ayuda: ' + r.out); }],
       ['prompt fijo con la ruta segun la profundidad', () => {
-        afirma(promptArranque('general', '.') === 'Eres el coordinador general (vault v2). Ejecuta: node sistema/tareas.mjs siguiente', 'general');
-        afirma(promptArranque('prueba/uno', 'prueba/uno') === 'Eres el coordinador de prueba/uno (vault v2). Ejecuta: node ../../sistema/tareas.mjs siguiente', 'area');
+        afirma(promptArranque('general', '.') === 'Eres el coordinador general. Ejecuta: node sistema/tareas.mjs siguiente', 'general');
+        afirma(promptArranque('prueba/uno', 'prueba/uno') === 'Eres el coordinador de prueba/uno. Ejecuta: node ../../sistema/tareas.mjs siguiente', 'area');
         afirma(promptArranque('a/b/c', 'a/b/c').includes('node ../../../sistema/'), 'profundidad 3'); }],
       ['fuera de Herdr sale 3 sin llamar a Herdr', () => { S(); const r = run(['--lanzar'], uno, 'w1:p1', { HERDR_ENV: '' }); afirma(r.code === 3 && L().llamadas.length === 0, 'code ' + r.code + ' ' + r.out); }],
       ['--lanzar desde un area: nueva con el nombre, prompt y la vieja cerrada al final', () => {
@@ -310,7 +310,7 @@ async function prueba(rojo) {
         afirma(r.code === 0, 'code ' + r.code + ': ' + r.out);
         afirma(s.llamadas.includes('agent rename w1:p1 uno-saliente'), 'renombra la vieja');
         afirma(s.llamadas.some((x) => x.startsWith('agent start uno --kind claude --pane w1:p11') && x.endsWith('-- --dangerously-skip-permissions')), 'arranca la nueva');
-        afirma(s.prompts[0] === 'uno: Eres el coordinador de prueba/uno (vault v2). Ejecuta: node ../../sistema/tareas.mjs siguiente', 'prompt: ' + s.prompts[0]);
+        afirma(s.prompts[0] === 'uno: Eres el coordinador de prueba/uno. Ejecuta: node ../../sistema/tareas.mjs siguiente', 'prompt: ' + s.prompts[0]);
         afirma(s.llamadas[s.llamadas.length - 1] === 'pane close w1:p1' && !s.panes['w1:p1'], 'cierra la vieja la ultima'); }],
       ['freno: cambios sin commit en el area salen 10 sin abrir panel', () => {
         S(); fs.writeFileSync(path.join(uno, 'nuevo.md'), 'y\n'); const r = run(['--lanzar'], uno); fs.rmSync(path.join(uno, 'nuevo.md'));
@@ -321,7 +321,7 @@ async function prueba(rojo) {
         fs.writeFileSync(path.join(d, 'raiz.md'), 'r\n'); S(); const r3 = run(['--lanzar'], d, 'w1:p0');
         fs.rmSync(path.join(d, 'prueba/dos/z.md')); fs.rmSync(path.join(d, 'raiz.md'));
         afirma(r1.code === 0 && r2.code === 0 && r3.code === 10, 'codes ' + [r1.code, r2.code, r3.code].join(',') + ' ' + r3.out); }],
-      ['--lanzar del general manda el prompt del general', () => { S(); const r = run(['--lanzar'], d, 'w1:p0'); afirma(r.code === 0 && L().prompts[0] === 'general: Eres el coordinador general (vault v2). Ejecuta: node sistema/tareas.mjs siguiente', r.out); }],
+      ['--lanzar del general manda el prompt del general', () => { S(); const r = run(['--lanzar'], d, 'w1:p0'); afirma(r.code === 0 && L().prompts[0] === 'general: Eres el coordinador general. Ejecuta: node sistema/tareas.mjs siguiente', r.out); }],
       ['cwd que no es la carpeta exacta de un area: 4', () => { S({}); const s = JSON.parse(fs.readFileSync(estado, 'utf8')); s.panes['w1:p1'].cwd = path.join(uno, 'docs'); fs.writeFileSync(estado, JSON.stringify(s)); const r = run(['--lanzar'], uno); afirma(r.code === 4 && /no es la raiz/.test(r.out), 'code ' + r.code + ' ' + r.out); }],
       ['la nueva no arranca: 6, panel nuevo cerrado, la vieja sigue y recupera el nombre', () => {
         S({ fallar: ['agent start'] }); const r = run(['--lanzar'], uno); const s = L();
@@ -330,7 +330,7 @@ async function prueba(rojo) {
       ['--reiniciar-coordinador desde la raiz: /exit, arranque y prompt del area', () => {
         S(); const s0 = JSON.parse(fs.readFileSync(estado, 'utf8')); s0.panes['w1:p1'].status = 'done'; fs.writeFileSync(estado, JSON.stringify(s0));
         const r = run(['--reiniciar-coordinador', 'uno', '--timeout-salida', '5000'], d, 'w1:p0'); const s = L();
-        afirma(r.code === 0 && s.prompts[0] === 'uno: /exit' && /de prueba\/uno .*node \.\.\/\.\.\/sistema/.test(s.prompts[1]) && s.panes['w1:p1'].name === 'uno', 'code ' + r.code + ' ' + r.out + ' ' + s.prompts); }],
+        afirma(r.code === 0 && s.prompts[0] === 'uno: /exit' && /de prueba\/uno\. .*node \.\.\/\.\.\/sistema/.test(s.prompts[1]) && s.panes['w1:p1'].name === 'uno', 'code ' + r.code + ' ' + r.out + ' ' + s.prompts); }],
       ['--reiniciar-coordinador: desde un area 4; con turno en curso 4; con cambios sin commit 10', () => {
         S(); const r1 = run(['--reiniciar-coordinador', 'uno'], uno, 'w1:p1');
         S(); const r2 = run(['--reiniciar-coordinador', 'uno'], d, 'w1:p0');
@@ -342,7 +342,7 @@ async function prueba(rojo) {
         const tc = s.llamadas.find((x) => x.startsWith('tab create')) || '';
         afirma(r.code === 0 && tc === 'tab create --workspace w1 --cwd ' + path.join(d, 'prueba/dos') + ' --label dos --no-focus', 'tab: ' + tc + ' ' + r.out);
         afirma(s.llamadas.some((x) => /^agent start dos --kind claude --pane w1:p\d+ .*-- --dangerously-skip-permissions$/.test(x)), 'start');
-        afirma(s.prompts[0] === 'dos: Eres el coordinador de prueba/dos (vault v2). Ejecuta: node ../../sistema/tareas.mjs siguiente', 'prompt'); }],
+        afirma(s.prompts[0] === 'dos: Eres el coordinador de prueba/dos. Ejecuta: node ../../sistema/tareas.mjs siguiente', 'prompt'); }],
       ['--nuevo-coordinador no duplica pestana, no crea areas que no existen y no se corre desde un area', () => {
         S(); const r1 = run(['--nuevo-coordinador', 'prueba/uno'], d, 'w1:p0'); const r2 = run(['--nuevo-coordinador', 'prueba/tres'], d, 'w1:p0'); const r3 = run(['--nuevo-coordinador', 'prueba/dos'], uno, 'w1:p1');
         afirma(r1.code === 4 && /ya hay una pestana uno/.test(r1.out) && r2.code === 4 && r3.code === 4 && !L().llamadas.some((x) => x.startsWith('tab create')), 'codes ' + [r1.code, r2.code, r3.code].join(',')); }],
