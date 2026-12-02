@@ -1,0 +1,4 @@
+#!/bin/sh
+# Guardian del orden: no deja commitear lo que rompe la estructura del vault (ver node sistema/orden.mjs --ayuda).
+raiz="$(git rev-parse --show-toplevel)" || exit 1
+exec node "$raiz/sistema/orden.mjs" --staged

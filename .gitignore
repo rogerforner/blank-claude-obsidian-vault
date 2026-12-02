@@ -1,0 +1,11 @@
+# Local de esta maquina: nunca se versiona.
+**/*.local.*
+**/settings.local.json
+sistema/indice.local.db
+.claude/worktrees/
+.playwright-cli/
+.DS_Store
+**/privado/
+__pycache__/
+# Obsidian: estado de la ventana (ficheros abiertos); cambia a cada momento.
+.obsidian/workspace*.json

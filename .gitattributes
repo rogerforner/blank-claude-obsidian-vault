@@ -1,0 +1,4 @@
+# tareas.db se versiona y su diff se lee como SQL. Hace falta, una vez por clon (config local, nunca --global):
+#   git config diff.sqlite.textconv "sh -c 'sqlite3 \"\$1\" \".dump areas tareas eventos decisiones hechos\"' _"
+# (la forma corta "sqlite3 \$1 .dump" no sirve: git anade la ruta al final y sqlite3 la toma como orden SQL).
+tareas.db diff=sqlite

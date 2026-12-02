@@ -1,0 +1,269 @@
+{
+  "permissions": {
+    "defaultMode": "bypassPermissions",
+    "allow": [
+      "WebSearch",
+      "WebFetch(domain:docs.anthropic.com)",
+      "WebFetch(domain:code.claude.com)",
+      "Bash(git:*)",
+      "PowerShell(git:*)",
+      "Bash(ls:*)",
+      "Bash(pwd:*)",
+      "Bash(find:*)",
+      "Bash(wc:*)",
+      "Bash(head:*)",
+      "Bash(tail:*)",
+      "Bash(grep:*)",
+      "Bash(file:*)",
+      "Bash(stat:*)"
+    ],
+    "deny": [
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.gnupg/**)",
+      "Read(~/.config/gh/**)",
+      "Read(//**/id_rsa)",
+      "Read(//**/id_ed25519)",
+      "Bash(git push:*)",
+      "PowerShell(git push:*)",
+      "Bash(git remote add:*)",
+      "PowerShell(git remote add:*)",
+      "Bash(git config --global:*)",
+      "PowerShell(git config --global:*)",
+      "Bash(curl:*)",
+      "Bash(wget:*)",
+      "PowerShell(Invoke-WebRequest:*)",
+      "PowerShell(Invoke-RestMethod:*)",
+      "Bash(agy:*)",
+      "Bash(antigravity:*)",
+      "Bash(nlm:*)",
+      "Bash(notebooklm:*)",
+      "Bash(notebooklm-mcp:*)",
+      "Bash(gemini-notebook-mcp:*)",
+      "mcp__notebooklm",
+      "mcp__notebooklm-mcp",
+      "mcp__gemini-notebook-mcp",
+      "Bash(sudo:*)",
+      "Bash(su:*)",
+      "Bash(rm -rf:*)",
+      "Bash(security find-generic-password:*)",
+      "Bash(security find-internet-password:*)",
+      "Bash(security dump-keychain:*)",
+      "Bash(security export:*)",
+      "Read(~/Library/Keychains/**)",
+      "mcp__claude_ai_Gmail__apply_sensitive_message_label",
+      "mcp__claude_ai_Gmail__apply_sensitive_thread_label",
+      "mcp__claude_ai_Gmail__create_label",
+      "mcp__claude_ai_Gmail__delete_label",
+      "mcp__claude_ai_Gmail__forward",
+      "mcp__claude_ai_Gmail__label_message",
+      "mcp__claude_ai_Gmail__label_thread",
+      "mcp__claude_ai_Gmail__mark_message_spam",
+      "mcp__claude_ai_Gmail__mark_thread_spam",
+      "mcp__claude_ai_Gmail__reply",
+      "mcp__claude_ai_Gmail__send_message",
+      "mcp__claude_ai_Gmail__trash_message",
+      "mcp__claude_ai_Gmail__trash_thread",
+      "mcp__claude_ai_Gmail__unlabel_message",
+      "mcp__claude_ai_Gmail__unlabel_thread",
+      "mcp__claude_ai_Gmail__unmark_message_spam",
+      "mcp__claude_ai_Gmail__unmark_thread_spam",
+      "mcp__claude_ai_Gmail__untrash_message",
+      "mcp__claude_ai_Gmail__untrash_thread",
+      "mcp__claude_ai_Gmail__update_label",
+      "mcp__claude_ai_Gmail__update_message_labels",
+      "mcp__claude_ai_Microsoft_365__outlook_batch_delete_messages",
+      "mcp__claude_ai_Microsoft_365__outlook_batch_modify_labels",
+      "mcp__claude_ai_Microsoft_365__outlook_create_event",
+      "mcp__claude_ai_Microsoft_365__outlook_create_label",
+      "mcp__claude_ai_Microsoft_365__outlook_delete_event",
+      "mcp__claude_ai_Microsoft_365__outlook_delete_label",
+      "mcp__claude_ai_Microsoft_365__outlook_forward_mail",
+      "mcp__claude_ai_Microsoft_365__outlook_modify_labels",
+      "mcp__claude_ai_Microsoft_365__outlook_modify_thread_labels",
+      "mcp__claude_ai_Microsoft_365__outlook_respond_to_event",
+      "mcp__claude_ai_Microsoft_365__outlook_send_draft",
+      "mcp__claude_ai_Microsoft_365__outlook_send_mail",
+      "mcp__claude_ai_Microsoft_365__outlook_trash_thread",
+      "mcp__claude_ai_Microsoft_365__outlook_untrash_thread",
+      "mcp__claude_ai_Microsoft_365__outlook_update_event",
+      "mcp__claude_ai_Microsoft_365__outlook_update_label",
+      "mcp__claude_ai_Microsoft_365__sharepoint_copy_item",
+      "mcp__claude_ai_Microsoft_365__sharepoint_create_folder",
+      "mcp__claude_ai_Microsoft_365__sharepoint_delete_item",
+      "mcp__claude_ai_Microsoft_365__sharepoint_move_item",
+      "mcp__claude_ai_Microsoft_365__sharepoint_rename_item",
+      "mcp__claude_ai_Microsoft_365__sharepoint_update_file",
+      "mcp__claude_ai_Microsoft_365__sharepoint_upload_file",
+      "mcp__claude_ai_Claude_Docs",
+      "mcp__claude_ai_Google_Drive",
+      "mcp__claude_ai_Google_Calendar",
+      "mcp__claude_ai_Microsoft_365__outlook_calendar_search",
+      "mcp__claude_ai_Microsoft_365__sharepoint_search",
+      "mcp__claude_ai_Microsoft_365__sharepoint_folder_search",
+      "Workflow",
+      "ScheduleWakeup",
+      "ReportFindings",
+      "Read(~/.local/share/vg-ia/mapa.db*)",
+      "Read(~/.local/share/vg-ia/config.json)",
+      "Edit(~/.local/share/vg-ia/mapa.db*)",
+      "Edit(~/.local/share/vg-ia/config.json)",
+      "Bash(cat *vg-ia/mapa*)",
+      "Bash(sqlite3 *vg-ia/mapa*)",
+      "Bash(*mapa.db*)",
+      "Bash(*vg-ia/config.json*)",
+      "Read(~/Documents/Archivo/**)",
+      "Edit(~/Documents/Archivo/**)",
+      "Read(~/Library/Mobile Documents/com~apple~CloudDocs/Documents/Archivo/**)",
+      "Edit(~/Library/Mobile Documents/com~apple~CloudDocs/Documents/Archivo/**)",
+      "Bash(cat *Documents/Archivo*)",
+      "Bash(head *Documents/Archivo*)",
+      "Bash(tail *Documents/Archivo*)",
+      "Bash(less *Documents/Archivo*)",
+      "Bash(more *Documents/Archivo*)",
+      "Bash(pdftotext *Documents/Archivo*)",
+      "Bash(strings *Documents/Archivo*)",
+      "Bash(sqlite3 *Documents/Archivo*)",
+      "Bash(grep *Documents/Archivo*)",
+      "Bash(rg *Documents/Archivo*)",
+      "Bash(textutil *Documents/Archivo*)",
+      "Bash(cp *Documents/Archivo*)",
+      "Bash(base64 *Documents/Archivo*)",
+      "Bash(xxd *Documents/Archivo*)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/sistema/arranque.mjs\""
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/sistema/privacidad/hook.mjs\" prompt",
+            "timeout": 15,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|Bash|Monitor|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/sistema/privacidad/hook.mjs\" pre",
+            "timeout": 15,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/sistema/privacidad/hook.mjs\" post",
+            "timeout": 15,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "MessageDisplay": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/sistema/privacidad/hook.mjs\" pantalla",
+            "timeout": 10,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  },
+  "model": "opus",
+  "effortLevel": "high",
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "effortLevel": "high"
+    }
+  },
+  "outputStyle": "Concise",
+  "crossSessionInbound": "accept",
+  "isolatePeerMachines": true,
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "env": {
+    "CLAUDE_CODE_DISABLE_FAST_MODE": "1",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet",
+    "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "1"
+  },
+  "disableClaudeAiConnectors": true,
+  "skillOverrides": {
+    "code-review": "off",
+    "simplify": "off",
+    "security-review": "off",
+    "init": "off",
+    "run": "off",
+    "keybindings-help": "off",
+    "fewer-permission-prompts": "off",
+    "schedule": "off",
+    "loop": "off",
+    "update-config": "off",
+    "anthropic-skills:docx": "off",
+    "anthropic-skills:xlsx": "off",
+    "anthropic-skills:built-in-browser": "off",
+    "anthropic-skills:chrome-browser": "off",
+    "anthropic-skills:computer-use": "off",
+    "anthropic-skills:deep-research": "off",
+    "anthropic-skills:docs": "off",
+    "anthropic-skills:google-workspace": "off",
+    "anthropic-skills:import-memory": "off",
+    "anthropic-skills:morning": "off",
+    "anthropic-skills:pptx": "off",
+    "anthropic-skills:skill-creator": "off",
+    "deep-research": "off",
+    "dataviz": "off",
+    "claude-approvals": "off",
+    "claude-api": "off",
+    "workflow-authoring": "off",
+    "plugin-authoring": "off",
+    "run-skill-generator": "off"
+  },
+  "deniedMcpServers": [
+    {
+      "serverName": "claude.ai Claude Docs"
+    },
+    {
+      "serverName": "claude.ai Google Drive"
+    },
+    {
+      "serverName": "claude.ai Google Calendar"
+    },
+    {
+      "serverName": "notebooklm"
+    },
+    {
+      "serverName": "notebooklm-mcp"
+    },
+    {
+      "serverName": "gemini-notebook-mcp"
+    }
+  ],
+  "includeGitInstructions": false
+}
