@@ -37,7 +37,7 @@ export function abrirMapa({ crear = false } = {}) {
 export function leeConfig() {
   if (!fs.existsSync(RUTA_CONFIG)) return { polizas: [], personas: [], conservar: [], archivo: null };
   const c = JSON.parse(fs.readFileSync(RUTA_CONFIG, 'utf8'));
-  return { polizas: c.polizas || [], personas: c.personas || [], conservar: c.conservar || [], archivo: c.archivo || null };
+  return { polizas: c.polizas || [], personas: c.personas || [], conservar: c.conservar || [], archivo: c.archivo || null, ner: c.ner || null };
 }
 
 // Raiz del Archivo de originales (absoluta, con ~ expandida) y su bandeja de entrada.

@@ -151,8 +151,8 @@ def _alterna(lista):
 TIPOS_VIA = r"(?<![\w])" + _alterna(_VIAS + [v.upper() for v in _VIAS if v not in _AMBIGUAS] + _ABREV)
 TIPOS_VIA_AMBIGUOS = r"(?<![\w])" + _alterna([v.upper() for v in _VIAS if v in _AMBIGUAS])
 TIPOS_VIA_RURAL = r"(?<![\w])" + _alterna(_RURALES)
-PISO = (r"(?:[,\s]+(?:\d{1,2}\s?[º°ªoa]\s?-?\s?\d{0,2}\s?[º°ªa]?|\d{1,2}-\d{1,2}|(?:piso|planta|puerta|pta\.?|esc\.?|escalera|bloque|"
-        r"bl\.?|portal|bajos?|baixos|[áa]tico|[àa]tic|entlo\.?|entresuelo|principal|pral\.?)(?:\s?[\wº°ª.-]{1,4})?|[A-Z](?=[\s,]|$)))*")
+PISO = (r"(?:[,\s]+(?:\d{1,2}(?:r|n|t|è)(?:\s+\d{1,2}[aª]?)?(?![\w])|\d{1,2}\s?[º°ªoa]\s?-?\s?\d{0,2}\s?[º°ªa]?|\d{1,2}-\d{1,2}|(?:piso|planta|puerta|pta\.?|esc\.?|escalera|bloque|"
+        r"bl\.?|portal|bajos?|baixos|[áa]tico|[àa]tic|entlo\.?|entresuelo|principal|pral\.?)(?:\s?[\wº°ª.-]{1,4})?|[A-Z](?=[\s,.;]|$)))*")
 POB = (r"[A-ZÁÉÍÓÚÀÈÌÒÙÑÇ][\wÁÉÍÓÚÀÈÌÒÙÏÜÑÇáéíóúàèìòùïüñç'’·.\-]*(?:[ \t]+(?:(?:de|del|la|las|los|el|i|y|d'|l'|DE|DEL|LA|LAS|LOS|EL|I|Y|D'|L')[ \t]+"
        r"|(?:d'|l'|D'|L'|d’|l’|D’|L’))?[A-ZÁÉÍÓÚÀÈÌÒÙÑÇ(][\wÁÉÍÓÚÀÈÌÒÙÏÜÑÇáéíóúàèìòùïüñç'’·.\-)]*){0,5}")
 KM = r"(?:km|Km|KM|p\.?k\.?)\.?\s?\d{1,4}(?:[.,]\d{1,3})?"
@@ -564,9 +564,8 @@ def detecta(texto, cfg, analizador, nlp_ca=None):
     return elegidos
 
 
-def main():
-    datos = json.loads(sys.stdin.read())
-    texto = datos["texto"]
+def carga():
+    """Carga una vez los modelos y los reconocedores fijos. Devuelve (analizador_base, nlp, nlp_ca, modelo)."""
     modelo = os.environ.get("VG_ANON_MODELO", "es_core_news_lg")
     import spacy.util
     if not spacy.util.is_package(modelo) and spacy.util.is_package("es_core_news_md"):
@@ -577,11 +576,6 @@ def main():
         "ner_model_configuration": {"model_to_presidio_entity_mapping": {"PER": "PERSON"}, "labels_to_ignore": ["LOC", "ORG", "MISC"]},
     })
     nlp = prov.create_engine()
-    reg = RecognizerRegistry(supported_languages=["es"])
-    reg.add_recognizer(SpacyRecognizer(supported_language="es", supported_entities=["PERSON"]))
-    for r in reconocedores(datos.get("polizas")):
-        reg.add_recognizer(r)
-    analizador = AnalyzerEngine(nlp_engine=nlp, registry=reg, supported_languages=["es"])
     # modelo catalan: VG_ANON_MODELO_CA (ninguno = sin catalan), respaldo ca_core_news_md; sin ninguno, solo espanol.
     # Solo tok2vec y ner: el resto de la cadena no hace falta para las entidades.
     modelo_ca = os.environ.get("VG_ANON_MODELO_CA", "ca_core_news_lg")
@@ -591,6 +585,19 @@ def main():
     if modelo_ca != "ninguno" and spacy.util.is_package(modelo_ca):
         nlp_ca = spacy.load(modelo_ca, exclude=["parser", "lemmatizer", "morphologizer", "attribute_ruler", "senter"])
         modelo = modelo + "+" + modelo_ca
+    return nlp, nlp_ca, modelo
+
+
+def analiza(datos, cargado):
+    """Lo que devuelve el motor para un texto: {"spans": [...], "modelo": ...}, con desplazamientos UTF-16."""
+    nlp, nlp_ca, modelo = cargado
+    texto = datos["texto"]
+    # el registro depende de las polizas de cada llamada; crearlo es barato (los modelos ya estan cargados)
+    reg = RecognizerRegistry(supported_languages=["es"])
+    reg.add_recognizer(SpacyRecognizer(supported_language="es", supported_entities=["PERSON"]))
+    for r in reconocedores(datos.get("polizas")):
+        reg.add_recognizer(r)
+    analizador = AnalyzerEngine(nlp_engine=nlp, registry=reg, supported_languages=["es"])
     spans = detecta(texto, datos, analizador, nlp_ca)
     # tabla de desplazamientos UTF-16
     acum, n = [0] * (len(texto) + 1), 0
@@ -604,7 +611,12 @@ def main():
         if s.get("poblacion"):
             d["poblacion"] = s["poblacion"]
         out.append(d)
-    sys.stdout.write(json.dumps({"spans": out, "modelo": modelo}, ensure_ascii=False))
+    return {"spans": out, "modelo": modelo}
+
+
+def main():
+    datos = json.loads(sys.stdin.read())
+    sys.stdout.write(json.dumps(analiza(datos, carga()), ensure_ascii=False))
 
 
 if __name__ == "__main__":

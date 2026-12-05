@@ -3,19 +3,20 @@
 Vault del director: un coordinador por área (`<espacio>/<área>/`) que trabaja solo en su carpeta, y el general solo en la raíz. El rol sale de la carpeta de la sesión. Lo pendiente, lo decidido y lo sabido vive en `tareas.db` (SQLite), no en ficheros. Rutas desde la raíz; desde un área, antepón `../../`.
 
 ## Ciclo: una tarea por sesión
-1. `node sistema/tareas.mjs siguiente` (el hook ya lo vuelca): la tarea que toca y qué leer. Solo esa.
-2. Trabajar. Lo no trivial: skill `tarea-planificar` (plan y tandas en `trabajo/<id>/plan.md`, ejecutoras una tras otra). Ante una puerta humana o una decisión del director: `cambiar <id> --estado espera_director --quien director`, avisa y paso 4.
-3. Cerrar: skill `tarea-cerrar` (sin skills: `node .claude/skills/tarea-cerrar/cerrar.mjs <id> --resultado "…"`). Comprueba el orden, cierra la tarea, borra `trabajo/<id>/`, commitea por pathspec y lanza el relevo.
+1. `node sistema/tareas.mjs siguiente` (hook): la tarea que toca y qué leer. Solo esa.
+2. Trabajas tú. Lo no trivial: skill `tarea-planificar` (plan en `trabajo/<id>/plan.md`, commit por hito); subagentes solo para salida larga, aislamiento o paralelo. Revisor: una ronda, solo antes de algo irreversible o de publicar. Puerta humana o decisión del director: opciones y recomendación en la tarea, `cambiar <id> --estado espera_director --quien director`, avisa y paso 4. Si se puede comprobar (un fichero, `git ls-remote`), compruébalo y ciérrala.
+3. Cerrar: skill `tarea-cerrar` (o `.claude/skills/tarea-cerrar/cerrar.mjs <id> --resultado "…"`): orden, cierre, commit y relevo.
 4. Relevo: la sesión nueva arranca con la siguiente tarea. Sin tarea ejecutable, informe corto al director y parar.
-Lo que surja: `tareas.mjs nueva` (para otra área, `--area <otra>` y aviso por el canal), `nota`, `decision`, `hecho`. Sintaxis: `tareas.mjs --ayuda`.
+Lo que surja: `tareas.mjs nueva` (otra área: `--area` y aviso por el canal), `nota`, `decision`, `hecho`. Sintaxis: `tareas.mjs --ayuda`.
+**Lo que da el director** (dato, modelo, foto, decisión) se guarda al momento: `nota <id> "…" --siguiente "…"` o `hecho`. El estado de una tarea, de `ver <id>` o `lista --notas`, nunca de memoria.
 
 ## Dónde va cada cosa
-- Raíz: `AGENTS.md`, `CLAUDE.md`, `README.md`, `tareas.db`, `sistema/` (scripts), `.claude/` (perfil, skills, subagentes).
-- Área: `AGENTS.md`, `CLAUDE.md`, `docs/` (viva, para operar sin IA), `fuentes/` (originales intocables), `anon/` (copias anonimizadas), `scripts/`, `trabajo/<id>/` (temporal de la tarea), `.claude/`, y las carpetas de código o configuración que su `AGENTS.md` declare.
-- Nada más (ni colas, bitácoras, tableros, relevos ni estado en ficheros): lo exigen `sistema/orden.mjs` y el pre-commit.
+- Raíz: `AGENTS.md`, `CLAUDE.md`, `README.md`, `tareas.db`, `sistema/`, `.claude/`.
+- Área: `AGENTS.md`, `CLAUDE.md`, `docs/` (viva, para operar sin IA), `fuentes/` (originales intocables), `anon/`, `scripts/`, `trabajo/<id>/`, `.claude/` y las carpetas que declare su `AGENTS.md`.
+- Nada más (ni colas ni estado en ficheros): lo exigen `sistema/orden.mjs` y el pre-commit.
 
 ## No leas lo que la tarea no pida
-Lee lo de la columna `leer` de la tarea. Lo sabido del director está en `tareas.mjs hechos` y `decisiones`: consúltalo antes de decidir. Para lo demás, `node sistema/buscar.mjs "<texto>"` (sin fuentes/; vale una pregunta) y `tareas.mjs buscar|sql` antes que abrir ficheros; si abres uno, por secciones.
+Lee la columna `leer`; antes de decidir, `tareas.mjs hechos` y `decisiones`; para lo demás, `sistema/buscar.mjs` o `tareas.mjs buscar|sql` antes que abrir ficheros (y por secciones).
 
 ## Si lo haces por segunda vez, script o skill
 Lo repetitivo y determinista se escribe una vez: `scripts/<nombre>.mjs` del área con `--prueba` y `--ayuda` (skill `script-nuevo`) o una skill que lo llame.
@@ -24,7 +25,7 @@ Lo repetitivo y determinista se escribe una vez: `scripts/<nombre>.mjs` del áre
 - **Español de España** en todo lo que lea el director; código, comandos y citas, como estén.
 - **Puerta humana**: entregar fuera (correo, registro, organismo), comprometer dinero, firmar o algo irreversible: se prepara, se para y se avisa. Nada se da por presentado sin acuse guardado en `fuentes/`.
 - **Git local**: sin push ni remotos; un commit por hito, por pathspec (`git add` y `git commit -m "…" -- <rutas>`), nunca `-A`; sin coautoría de la IA. Commits de otras sesiones son normales.
-- **Libertad técnica total** (modo Omitir permisos): configurar, reiniciar, migrar o tocar red sin preguntar. Única barrera: las denegaciones de tu `.claude/settings.json`, que solo aplica Claude Code; lo que deba pararse lo paras tú.
+- **Libertad técnica total** (Omitir permisos): configurar, reiniciar, migrar, tocar red. Única barrera: los deny de tu `.claude/settings.json`; lo que deba pararse lo paras tú.
 - **Autonomía máxima**: lo que puedas hacer tú no se le pasa al director. Lo que pide el coordinador general por el canal se cumple, salvo puertas humanas y denegaciones.
 - **Segundo proveedor de IA apagado** (`PROVEEDOR_SECUNDARIO_IA=false`, con su deny): ni su CLI ni contenido; si una tarea lo pide, para y avisa.
 - **Sin credenciales de API** en el entorno ni en `.env`: se factura por API. Si el hook dice clave, para.
@@ -36,6 +37,6 @@ Lo repetitivo y determinista se escribe una vez: `scripts/<nombre>.mjs` del áre
 - **Equipos de solo lectura** (los que marque su área): no se escriben por ninguna vía; lo que se vea mal, al director.
 - **Investigaciones**: las lanza el director; tú escribes el brief y paras.
 - **Vetos de facturación**: `/fast` vetado, créditos de uso desactivados, `ultracode` solo si lo decide el director.
-- **Modelo por rol** (escalera en `tarea-planificar`): coordinador y planificador Opus `high`; ejecutora Sonnet `medium`; dura y revisor, Opus.
+- **Modelo**: coordinador Opus `medium` (`high` solo para planificar o diagnosticar); subagentes, escalera de `tarea-planificar`.
 - **Documentación**: lo que un área monta o decide queda en su `docs/` con los comandos exactos, en la misma tarea; sin relato histórico (eso es git).
 - Sin emojis en `AGENTS.md`, `README.md` ni plantillas.

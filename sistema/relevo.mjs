@@ -20,6 +20,7 @@ Modos:
   --prueba [--rojo]                bateria en un vault temporal con un Herdr simulado (no toca el Herdr real)
   --ayuda
 Opciones: --timeout-arranque MS (def. 60000), --timeout-salida MS (def. 60000, solo --reiniciar-coordinador),
+          --encargo TEXTO (solo --reiniciar-coordinador: primer mensaje de la sesion nueva, con el rol delante, en vez de siguiente),
           --workspace <id> (solo --nuevo-coordinador; por defecto, el espacio de trabajo del panel propio)
 Prompt de arranque (fijo): general = "Eres el coordinador general. Ejecuta: node sistema/tareas.mjs siguiente";
   area = "Eres el coordinador de <area>. Ejecuta: node ../../sistema/tareas.mjs siguiente" (ruta segun la profundidad).
@@ -179,6 +180,7 @@ async function reiniciar(args) {
   if (!nombre || nombre.startsWith('--')) throw new Salida(2, 'falta el nombre: --reiniciar-coordinador <nombre>');
   const tSalida = entero(opcion(args, '--timeout-salida', '60000'), '--timeout-salida');
   const tArranque = entero(opcion(args, '--timeout-arranque', '60000'), '--timeout-arranque');
+  const encargo = opcion(args, '--encargo', '');
   if (args.length) throw new Salida(2, 'argumento sobrante: ' + args.join(' '));
   const filas = areas();
   soloGeneral(filas);
@@ -206,9 +208,10 @@ async function reiniciar(args) {
   if (!fuera) throw new Salida(7, 'la sesion vieja no salio en ' + tSalida + ' ms: no se ha arrancado nada; mira el panel ' + panel);
   const err = await arrancar(nombre, panel, tArranque, true);
   if (err) throw new Salida(6, 'la sesion nueva no arranco (' + err + '): el panel ' + panel + ' queda en la shell; arrancala con: herdr agent start ' + nombre + ' --kind claude --pane ' + panel + ' -- --dangerously-skip-permissions');
-  const prompt = promptArranque(fila.area, fila.ruta);
+  // --encargo: el primer mensaje es ese encargo (con el rol delante) en vez de "Ejecuta: tareas.mjs siguiente"
+  const prompt = encargo ? 'Eres el coordinador de ' + fila.area + '. ' + encargo : promptArranque(fila.area, fila.ruta);
   try { herdrSync(['agent', 'prompt', nombre, prompt]); }
-  catch { throw new Salida(8, 'la sesion nueva arranco pero no recibio el prompt: herdr agent prompt ' + nombre + ' "' + prompt + '"'); }
+  catch { throw new Salida(8, 'la sesion nueva arranco pero no recibio el prompt: herdr agent prompt ' + nombre + ' "' + prompt.slice(0, 80) + '"'); }
   console.log('COORDINADOR REINICIADO ' + nombre + ' (' + panel + ')');
 }
 
@@ -331,6 +334,10 @@ async function prueba(rojo) {
         S(); const s0 = JSON.parse(fs.readFileSync(estado, 'utf8')); s0.panes['w1:p1'].status = 'done'; fs.writeFileSync(estado, JSON.stringify(s0));
         const r = run(['--reiniciar-coordinador', 'uno', '--timeout-salida', '5000'], d, 'w1:p0'); const s = L();
         afirma(r.code === 0 && s.prompts[0] === 'uno: /exit' && /de prueba\/uno\. .*node \.\.\/\.\.\/sistema/.test(s.prompts[1]) && s.panes['w1:p1'].name === 'uno', 'code ' + r.code + ' ' + r.out + ' ' + s.prompts); }],
+      ['--reiniciar-coordinador --encargo: el primer mensaje es el encargo con el rol delante', () => {
+        S(); const s0 = JSON.parse(fs.readFileSync(estado, 'utf8')); s0.panes['w1:p1'].status = 'done'; fs.writeFileSync(estado, JSON.stringify(s0));
+        const r = run(['--reiniciar-coordinador', 'uno', '--timeout-salida', '5000', '--encargo', 'Prepara la tabla.'], d, 'w1:p0'); const s = L();
+        afirma(r.code === 0 && s.prompts[1] === 'uno: Eres el coordinador de prueba/uno. Prepara la tabla.', 'code ' + r.code + ' ' + s.prompts); }],
       ['--reiniciar-coordinador: desde un area 4; con turno en curso 4; con cambios sin commit 10', () => {
         S(); const r1 = run(['--reiniciar-coordinador', 'uno'], uno, 'w1:p1');
         S(); const r2 = run(['--reiniciar-coordinador', 'uno'], d, 'w1:p0');

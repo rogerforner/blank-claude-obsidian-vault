@@ -1,0 +1,5 @@
+{
+  "name": "mod-privacidad",
+  "version": "0.1.0",
+  "description": "Seudonimiza con el filtro de la capa 2 todo lo que sale hacia el modelo. Instalado a nivel de usuario: node sistema/mod-privacidad/instalar.mjs."
+}

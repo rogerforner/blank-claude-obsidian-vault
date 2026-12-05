@@ -1,0 +1,13 @@
+{
+  "name": "local",
+  "owner": {
+    "name": "vault"
+  },
+  "plugins": [
+    {
+      "name": "mod-privacidad",
+      "source": "./",
+      "description": "Seudonimiza lo que sale hacia el modelo con el filtro de privacidad del vault."
+    }
+  ]
+}

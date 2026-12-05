@@ -18,10 +18,11 @@ const AYUDA = 'Uso: node sistema/privacidad/hook.mjs post|prompt|pre|pantalla   
   + '    pre       deniega la llamada;  prompt  bloquea el mensaje;  pantalla  muestra el texto sin rehidratar\n'
   + '  Salida: 0 (con o sin JSON); 1 si la entrada no es JSON (onFailure "block"); 2 error de uso.';
 
-// Misma forma: las cadenas con cifras o de mas de 40 caracteres, por el aviso. Se quedan las cortas sin cifras (valores de enumeracion),
+// Misma forma: toda cadena por el aviso salvo las que parecen valores de enumeracion (minusculas, sin cifras ni espacios: un nombre propio
+// corto como remitente tambien se tapa),
 // los discriminantes "type" (medido: si cambian, Claude Code rechaza la reescritura y entrega la salida original) y el binario (base64).
 function tapa(v, k = '') {
-  if (typeof v === 'string') return k === 'type' || k === 'base64' || (!/\d/.test(v) && v.length <= 40) ? v : AVISO;
+  if (typeof v === 'string') return k === 'type' || k === 'base64' || /^[a-z_.-]{0,40}$/.test(v) ? v : AVISO;
   if (Array.isArray(v)) return v.map((x) => tapa(x, k));
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([kk, x]) => [kk, tapa(x, kk)]));
   return v;
@@ -39,7 +40,7 @@ async function principal(ev) {
   let r;
   try {
     const f = await import(FILTRO);
-    r = f.HOOKS[ev](entrada);
+    r = await f.HOOKS[ev](entrada);
   } catch (e) {
     const motivo = String((e && e.message) || e).split('\n')[0].slice(0, 160);
     console.error('hook de privacidad: ' + motivo);

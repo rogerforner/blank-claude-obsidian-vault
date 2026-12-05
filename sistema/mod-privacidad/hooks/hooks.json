@@ -1,0 +1,6 @@
+{
+  "description": "Modulo de hooks del mod mod-privacidad",
+  "modules": [
+    "./register.js"
+  ]
+}

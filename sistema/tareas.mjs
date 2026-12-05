@@ -10,18 +10,20 @@ import {
 } from './lib.mjs';
 
 const AQUI = fileURLToPath(import.meta.url);
-const BOOL = ['director', 'todas', 'descartada', 'bloqueo', 'handoff', 'prueba', 'rojo', 'ayuda'];
+const BOOL = ['director', 'todas', 'notas', 'descartada', 'bloqueo', 'handoff', 'prueba', 'rojo', 'ayuda'];
 
 const AYUDA = `Uso: node sistema/tareas.mjs <orden> [opciones]   (el area sale del cwd; --area <a> la fuerza; el general ve todas)
   siguiente                         la tarea que toca ahora (la que lee el hook de arranque)
-  lista [--director] [--todas]      una linea por tarea abierta (--todas incluye cerradas; --director: las que esperan al director)
+  lista [--director] [--todas] [--notas]   una linea por tarea abierta (--todas incluye cerradas; --director: las que esperan
+                                    al director; --notas: debajo, su ultima nota; para tablas al director, siempre --notas)
   ver <id>                          solo esa tarea, con sus ultimas notas
   nueva --titulo T [--area A] [--quien coordinador|director] [--prioridad 1-3] [--caduca AAAA-MM-DD] [--desde AAAA-MM-DD]
         [--leer RUTA]... [--contexto C] [--siguiente S] [--origen O]
                                     --leer se repite: una ruta relativa por cada vez. Para otra area = handoff (despues, avisa por el canal)
   cambiar <id> [--estado E] [--titulo T] [--quien Q] [--prioridad N] [--caduca F|-] [--desde F|-] [--leer R]... [--contexto C] [--siguiente S] [--area A]
   cerrar <id> --resultado R [--descartada]
-  nota <id> "texto" [--bloqueo | --handoff]     (--bloqueo deja la tarea en estado bloqueada)
+  nota <id> "texto" [--bloqueo | --handoff] [--siguiente S] [--contexto C]   (--bloqueo deja la tarea bloqueada; si la nota
+                                    cambia el estado real, --siguiente/--contexto lo dejan al dia en la misma orden)
   decision "texto" --porque P [--fuente F] [--area A]      |  decision --retirar <id>
   hecho "texto" [--area A|todas] [--fuente F]              |  hecho --borrar <id>
   decisiones | hechos [--area A]    vigentes del area (los hechos incluyen los de 'todas')
@@ -92,11 +94,16 @@ function siguiente(db, area) {
   const caducada = t.caduca && t.caduca < hoyS ? ' CADUCADA' : '';
   const L = ['#' + t.id + ' [' + t.estado + '] p' + t.prioridad + (t.caduca ? ' caduca ' + t.caduca + caducada : '') + ' | ' + recorta(t.titulo, 80)];
   if (t.leer) L.push('leer: ' + recorta(t.leer.split('\n').join(' '), 100));
-  if (t.contexto) L.push('contexto: ' + recorta(t.contexto, 150));
+  if (t.contexto) L.push('contexto: ' + recorta(t.contexto, 130));
   if (t.siguiente) L.push('siguiente: ' + recorta(t.siguiente, 110));
+  const un = ultimaNota(db, t.id);
+  if (un) L.push('ultima nota ' + un.fecha.slice(5) + ': ' + recorta(un.texto, 110));
   L.push((cola.length ? cola.join(', ') + ' | ' : '') + 'detalle: tareas.mjs ver ' + t.id);
   return L.join('\n');
 }
+
+// La ultima nota o bloqueo de una tarea: lo mas reciente que se sabe y que contexto/siguiente pueden no recoger.
+function ultimaNota(db, id) { return db.prepare("SELECT fecha, texto FROM eventos WHERE tarea_id = ? AND tipo IN ('nota','bloqueo') ORDER BY id DESC LIMIT 1").get(id); }
 
 function lista(db, p, area, general) {
   const w = []; const a = [];
@@ -106,7 +113,7 @@ function lista(db, p, area, general) {
   const filas = db.prepare('SELECT * FROM tareas' + (w.length ? ' WHERE ' + w.join(' AND ') : '') +
     ' ORDER BY area, prioridad, caduca IS NULL, caduca, id').all(...a);
   if (!filas.length) return '(sin tareas)';
-  const L = filas.slice(0, 40).map((t) => filaTarea(t, !area));
+  const L = filas.slice(0, 40).map((t) => { const un = p.f.notas ? ultimaNota(db, t.id) : null; return filaTarea(t, !area) + (un ? '\n    nota ' + un.fecha.slice(5) + ': ' + recorta(un.texto, 160) : ''); });
   if (filas.length > 40) L.push('... ' + (filas.length - 40) + ' mas (usa sql)');
   return L.join('\n');
 }
@@ -210,11 +217,17 @@ function nota(db, p) {
   const t = db.prepare('SELECT * FROM tareas WHERE id = ?').get(id);
   if (!t) fallo('no existe la tarea #' + id);
   lim('nota', texto, 400); limpio('nota', texto);
+  // si la nota cambia el estado real (comprado, hecho, dato nuevo), --siguiente/--contexto lo reescriben en la misma orden
+  const campos = {};
+  for (const k of ['siguiente', 'contexto']) if (val(p, k) !== undefined) campos[k] = val(p, k);
+  valida(campos);
   const tipo = p.f.bloqueo ? 'bloqueo' : p.f.handoff ? 'handoff' : 'nota';
   db.prepare('INSERT INTO eventos(tarea_id,area,fecha,tipo,texto) VALUES(?,?,?,?,?)').run(id, t.area, ahora(), tipo, texto);
   if (tipo === 'bloqueo' && ABIERTOS.includes(t.estado)) db.prepare("UPDATE tareas SET estado = 'bloqueada', actualizada = ? WHERE id = ?").run(ahora(), id);
   else db.prepare('UPDATE tareas SET actualizada = ? WHERE id = ?').run(ahora(), id);
-  return 'nota anotada en #' + id + (tipo === 'bloqueo' ? ' (tarea bloqueada)' : '');
+  const ks = Object.keys(campos);
+  if (ks.length) db.prepare('UPDATE tareas SET ' + ks.map((k) => k + ' = ?').join(', ') + ' WHERE id = ?').run(...Object.values(campos), id);
+  return 'nota anotada en #' + id + (tipo === 'bloqueo' ? ' (tarea bloqueada)' : '') + (ks.length ? ' (' + ks.join(', ') + ' al dia)' : '');
 }
 
 function decision(db, p, ctx) {
@@ -378,7 +391,8 @@ async function prueba(rojo) {
     ['siguiente muestra la tarea y es corta', () => { const r = run(['siguiente'], uno); ok(r, /#1 \[pendiente\] p1 caduca 2099-01-01 \| Primera/, 'siguiente'); afirma(Buffer.byteLength(r.stdout) < 520, 'siguiente > 520 bytes'); }],
     ['siguiente en el peor caso cabe en 600 bytes', () => {
       run(['nueva', '--titulo', 'T'.repeat(140), '--contexto', 'c'.repeat(800), '--siguiente', 's'.repeat(300), '--leer', 'x/' + 'l'.repeat(300), '--prioridad', '1', '--caduca', '2000-01-01'], uno);
-      const r = run(['siguiente'], uno); afirma(Buffer.byteLength(r.stdout) < 600, 'peor caso: ' + Buffer.byteLength(r.stdout) + ' bytes'); ok(r, /CADUCADA/, 'caducada primero'); }],
+      run(['nota', '2', 'n'.repeat(400)], uno);
+      const r = run(['siguiente'], uno); afirma(Buffer.byteLength(r.stdout) < 720, 'peor caso: ' + Buffer.byteLength(r.stdout) + ' bytes'); ok(r, /CADUCADA/, 'caducada primero'); }],
     ['rechaza titulo largo, contexto largo y ruta absoluta', () => {
       ko(run(['nueva', '--titulo', 'x'.repeat(141)], uno), /titulo: 141/, 'titulo');
       ko(run(['nueva', '--titulo', 'ok', '--contexto', 'x'.repeat(801)], uno), /contexto: 801/, 'contexto');
@@ -407,6 +421,14 @@ async function prueba(rojo) {
       ok(run(['importar', f], uno), /1 tareas, 1 decisiones, 1 hechos/, 'importar');
       fs.writeFileSync(f, JSON.stringify({ tareas: [{ titulo: 'Bien' }, { titulo: 'x'.repeat(200) }] }));
       const antes = run(['sql', 'select count(*) n from tareas'], d).out; ko(run(['importar', f], uno), /tareas\[1\]/, 'importar con error'); afirma(run(['sql', 'select count(*) n from tareas'], d).out === antes, 'no se ha hecho rollback'); }],
+    ['nota --siguiente pone al dia la tarea; siguiente y lista --notas ensenan la ultima nota', () => {
+      run(['nueva', '--titulo', 'Comprar enchufes', '--siguiente', 'comprar 4 enchufes', '--prioridad', '1', '--caduca', '1999-01-01'], uno);
+      const id = run(['sql', "select id from tareas where titulo = 'Comprar enchufes'"], d).out.split('\n')[1];
+      ok(run(['nota', id, 'comprados los 4', '--siguiente', 'instalarlos'], uno), /siguiente al dia/, 'nota --siguiente');
+      const s = run(['siguiente'], uno); ok(s, /siguiente: instalarlos/, 'siguiente al dia'); ok(s, /ultima nota \d\d-\d\d \d\d:\d\d: comprados los 4/, 'ultima nota en siguiente');
+      ok(run(['lista', '--notas'], uno), /Comprar enchufes\n {4}nota .*comprados los 4/, 'lista --notas');
+      ko(run(['nota', id, 'x', '--siguiente', 's'.repeat(301)], uno), /siguiente: 301/, 'limite');
+      ok(run(['cerrar', id, '--resultado', 'prueba', '--descartada'], uno), /descartada/, 'limpia'); }],
     ['fuera de la raiz y sin --area: sin rol', () => ko(run(['lista'], os_tmp()), /sin rol/, 'sin rol')],
     ['desde: siguiente no la da antes de la fecha; lista y ver la muestran; cambiar --desde - la libera', () => {
       const dos = path.join(d, 'prueba', 'dos');

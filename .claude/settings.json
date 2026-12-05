@@ -54,7 +54,6 @@
       "mcp__claude_ai_Gmail__apply_sensitive_message_label",
       "mcp__claude_ai_Gmail__apply_sensitive_thread_label",
       "mcp__claude_ai_Gmail__create_label",
-      "mcp__claude_ai_Gmail__delete_label",
       "mcp__claude_ai_Gmail__forward",
       "mcp__claude_ai_Gmail__label_message",
       "mcp__claude_ai_Gmail__label_thread",
@@ -72,12 +71,9 @@
       "mcp__claude_ai_Gmail__untrash_thread",
       "mcp__claude_ai_Gmail__update_label",
       "mcp__claude_ai_Gmail__update_message_labels",
-      "mcp__claude_ai_Microsoft_365__outlook_batch_delete_messages",
       "mcp__claude_ai_Microsoft_365__outlook_batch_modify_labels",
       "mcp__claude_ai_Microsoft_365__outlook_create_event",
       "mcp__claude_ai_Microsoft_365__outlook_create_label",
-      "mcp__claude_ai_Microsoft_365__outlook_delete_event",
-      "mcp__claude_ai_Microsoft_365__outlook_delete_label",
       "mcp__claude_ai_Microsoft_365__outlook_forward_mail",
       "mcp__claude_ai_Microsoft_365__outlook_modify_labels",
       "mcp__claude_ai_Microsoft_365__outlook_modify_thread_labels",
@@ -90,7 +86,6 @@
       "mcp__claude_ai_Microsoft_365__outlook_update_label",
       "mcp__claude_ai_Microsoft_365__sharepoint_copy_item",
       "mcp__claude_ai_Microsoft_365__sharepoint_create_folder",
-      "mcp__claude_ai_Microsoft_365__sharepoint_delete_item",
       "mcp__claude_ai_Microsoft_365__sharepoint_move_item",
       "mcp__claude_ai_Microsoft_365__sharepoint_rename_item",
       "mcp__claude_ai_Microsoft_365__sharepoint_update_file",
@@ -130,6 +125,13 @@
       "Bash(cp *Documents/Archivo*)",
       "Bash(base64 *Documents/Archivo*)",
       "Bash(xxd *Documents/Archivo*)"
+    ],
+    "ask": [
+      "mcp__claude_ai_Gmail__delete_label",
+      "mcp__claude_ai_Microsoft_365__outlook_batch_delete_messages",
+      "mcp__claude_ai_Microsoft_365__outlook_delete_event",
+      "mcp__claude_ai_Microsoft_365__outlook_delete_label",
+      "mcp__claude_ai_Microsoft_365__sharepoint_delete_item"
     ]
   },
   "hooks": {
@@ -195,10 +197,10 @@
     ]
   },
   "model": "opus",
-  "effortLevel": "high",
+  "effortLevel": "medium",
   "modelSettings": {
     "claude-opus-5-5": {
-      "effortLevel": "high"
+      "effortLevel": "medium"
     }
   },
   "outputStyle": "Concise",

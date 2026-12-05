@@ -57,7 +57,7 @@ Repositorio: https://github.com/rogerforner/blank-claude-obsidian-vault
 
 **Puertas humanas.** Enviar algo fuera (un correo, un registro, un trámite), comprometer dinero, firmar o hacer algo irreversible: el agente lo prepara, se para y te avisa. Por qué: es lo único que git no puede deshacer.
 
-**Planificar y ejecutar por partes.** Para un trabajo grande, un subagente `planificador` (Opus) escribe un plan en `trabajo/<id>/plan.md` partido en tandas. Cada tanda la hace el ayudante más barato que la puede hacer bien: Haiku para cambios literales, Sonnet para lo acotado, Opus para lo difícil. Un `revisor` (Opus) mira lo arriesgado antes de cerrar, y el coordinador revisa cada cambio antes de guardarlo.
+**Planificar y ejecutar por partes.** Para un trabajo no trivial, el coordinador escribe un plan breve en `trabajo/<id>/plan.md`, partido en hitos con su comprobación, y lo ejecuta él mismo hito a hito, con un commit por hito. Solo delega en un subagente cuando compensa: salidas muy largas (Haiku o Sonnet devuelven un resumen), trabajo en paralelo o un plan grande e incierto (`planificador`, Opus). Un `revisor` (Opus) hace una sola ronda, solo antes de algo irreversible o de publicar.
 
 **Un script vigila el orden.** `sistema/orden.mjs` comprueba que cada cosa esté en su sitio, que los `AGENTS.md` no pasen de su tamaño, que no haya rutas de tu ordenador ni contraseñas en lo guardado, que `trabajo/<id>/` solo exista mientras su tarea está abierta y que no haya tareas caducadas. Se ejecuta solo antes de cada commit.
 
@@ -124,7 +124,7 @@ En macOS, casi todo se instala con [Homebrew](https://brew.sh): `brew install no
 ## El día a día
 
 1. **La sesión arranca.** El hook de arranque (`sistema/arranque.mjs`) muestra la tarea que toca en esa carpeta y qué leer para hacerla. La sesión hace solo esa.
-2. **Trabaja.** Si es grande, usa la skill `tarea-planificar`: plan en `trabajo/<id>/plan.md` y tandas una tras otra, cada una con su nota en la tarea y su commit.
+2. **Trabaja.** Si no es trivial, usa la skill `tarea-planificar`: plan en `trabajo/<id>/plan.md` y hitos uno tras otro, cada uno con su comprobación, su nota en la tarea y su commit. Si lo que espera de ti se puede comprobar (un fichero, `git ls-remote`), lo comprueba y cierra sin preguntarte.
 3. **Si necesita algo de ti** (una decisión o una puerta humana), deja la tarea esperándote (`tareas.mjs cambiar <id> --estado espera_director --quien director`), te avisa y se para.
 4. **Cierra** con la skill `tarea-cerrar` (o `node .claude/skills/tarea-cerrar/cerrar.mjs <id> --resultado "…"`): comprueba el orden, cierra la tarea, borra `trabajo/<id>/`, guarda los cambios en git y, si queda otra tarea, lanza el relevo.
 
@@ -132,13 +132,14 @@ Tú también puedes manejarlo todo desde un terminal, en la raíz o en la carpet
 ```
 node sistema/tareas.mjs --ayuda                       # todas las órdenes
 node sistema/tareas.mjs siguiente                     # lo que toca ahora en esta carpeta
-node sistema/tareas.mjs lista --director              # lo que espera al director
+node sistema/tareas.mjs lista --director --notas      # lo que espera al director, con la última nota
 node sistema/tareas.mjs lista --area ejemplo/area     # lo abierto de un área
 node sistema/tareas.mjs ver 12                        # una tarea, con sus notas
 node sistema/tareas.mjs nueva --area ejemplo/area --titulo "…" --contexto "…" --siguiente "…" --leer docs/x.md
 node sistema/tareas.mjs cambiar 12 --estado pendiente --quien coordinador
+node .claude/skills/proyecto-nuevo/nuevo.mjs <carpeta> --nombre web --descripcion "…"   # proyecto de código fuera del vault, perfil ligero
 node sistema/tareas.mjs nueva --titulo "Revisión mensual" --desde 2027-01-01 --caduca 2027-01-08   # periódica: siguiente no la da antes de esa fecha
-node sistema/tareas.mjs nota 12 "tanda 1 hecha: …"
+node sistema/tareas.mjs nota 12 "hito 1: …" --siguiente "…"
 node sistema/tareas.mjs cerrar 12 --resultado "…"
 node sistema/tareas.mjs decision "…" --porque "…"     # lo decidido
 node sistema/tareas.mjs hecho "…" --area todas        # lo sabido (todas: vale para todas las áreas)
@@ -179,20 +180,22 @@ Los commits se hacen nombrando los ficheros (`git add <rutas>` y `git commit -m 
 ├── .claude/
 │   ├── settings.json         perfil del general: permisos, denegaciones, hooks, modelo
 │   ├── agents/               subagentes: planificador, ejecutora-mecanica, ejecutora, ejecutora-dura, revisor, probador-ui
-│   └── skills/               area-nueva, script-nuevo, tarea-cerrar, tarea-planificar
+│   └── skills/               area-nueva, proyecto-nuevo, script-nuevo, tarea-cerrar, tarea-planificar
 ├── sistema/                  scripts comunes, cada uno con --ayuda y --prueba
 │   ├── tareas.mjs            la base: siguiente, lista, ver, nueva, cambiar, cerrar, nota, decision, hecho, buscar, sql, areas
 │   ├── orden.mjs             guardián del orden (lo llama el pre-commit)
 │   ├── arranque.mjs          hook SessionStart: fecha, rol, cuenta, filtro de privacidad y tarea siguiente
 │   ├── relevo.mjs            relevo de sesiones por Herdr
 │   ├── buscar.mjs            búsqueda por palabras y por significado en docs/, scripts/ y anon/
-│   ├── anon.mjs, anon/       anonimización de originales (Presidio, spaCy y reconocedores propios)
+│   ├── anon.mjs, anon/       anonimización de originales (Presidio, spaCy y reconocedores propios) y motor residente (anon/servicio.mjs)
 │   ├── desanon.mjs           vuelta de lo anonimizado a datos reales, fuera del vault
-│   ├── privacidad/           hooks de privacidad (hook.mjs) y su lógica (filtro.mjs)
+│   ├── privacidad/           hooks de privacidad (hook.mjs), su lógica (filtro.mjs) y el adaptador del mod (lote.mjs)
+│   ├── mod-privacidad/       mod de Claude Code que seudonimiza todo lo que sale hacia el modelo (opcional)
 │   ├── instalar-anon.mjs     prepara la anonimización en la máquina
 │   ├── evidencia.mjs         conservación de documentos web como evidencia (sellos de tiempo, Wayback)
 │   ├── lib.mjs               utilidades comunes (base, rol por carpeta, batería de pruebas)
 │   ├── plantilla-AGENTS-area.md
+│   ├── plantilla-AGENTS-proyecto.md   AGENTS.md de un proyecto de código (skill proyecto-nuevo)
 │   └── git-hooks/pre-commit
 └── <espacio>/<área>/         un área (ejemplo/area/ de muestra)
     ├── AGENTS.md             qué es, reglas propias, fronteras (techo 3.000 bytes)
@@ -260,6 +263,7 @@ Ejemplo con datos inventados:
 - `polizas`: patrones extra de pólizas, contratos o números de cliente (expresiones regulares de Python; si tienen un grupo, solo se sustituye el grupo).
 - `personas`: nombres que se sustituyen siempre, aunque el motor no los reconozca (por ejemplo, los que más se repiten en tus papeles).
 - `conservar`: palabras que no se tocan aunque parezcan un nombre (empresas, marcas, lugares).
+- `ner` (opcional): alcance del filtro de nombres en tiempo real (ver [paso 8](#8-hooks-de-privacidad)). `{"activo": false}` lo apaga; `"extensiones"` amplía los ficheros que mira.
 
 Este fichero lleva datos reales: no lo copies al vault ni se lo enseñes a la IA (lo tiene prohibido).
 
@@ -303,9 +307,25 @@ Están en el `.claude/settings.json` de la raíz y de cada área, todos con `onF
 - **MessageDisplay**: rehidrata los marcadores solo en tu pantalla; no toca el historial ni lo que ve el modelo, que sigue recibiendo marcadores.
 - **SessionStart**: `arranque.mjs` dice `filtro OK` o una línea `PRIVACIDAD:` si el filtro falla o faltan los hooks.
 
+**Nombres, teléfonos y direcciones nuevos** (los que aún no están en el mapa): el PostToolUse los busca con el motor de anon residente, solo en el alcance de `ner` de `config.json` (por defecto, el correo de Gmail y Microsoft 365 y el `Read` de documentos `.txt`, `.eml`, `.csv`, `.html`…; nunca código ni Bash). El motor carga una vez (unos 6 s y unos 2 GB de RAM) y escucha en un socket solo de tu usuario (`~/.local/share/vg-ia/presidio.sock`). En ese alcance, si no responde, la salida se retiene. Solo macOS (agente de launchd):
+```
+node sistema/anon/servicio.mjs --instalar    # arranca con la sesión y se relanza si cae
+node sistema/anon/servicio.mjs --estado      # «servicio OK (modelo, pid, RAM)» o «servicio KO: motivo»
+node sistema/anon/servicio.mjs --desinstalar
+```
+Sin el servicio, el canario del filtro sale KO y el arranque muestra `PRIVACIDAD:`. Si no lo quieres (o no usas macOS), apágalo con `"ner": {"activo": false}` en `config.json`.
+
 Si el filtro falla, el hook falla cerrado: sustituye la salida por un aviso con la misma forma. Para desactivarlo en una avería, quita `UserPromptSubmit`, `PreToolUse`, `PostToolUse` y `MessageDisplay` de los `hooks` de cada `.claude/settings.json` (o vuelve a una versión anterior con `git restore`).
 
-Si el filtro falla, el hook bloquea: cambia la salida por un aviso. Para desactivarlo en una avería, quita `UserPromptSubmit`, `PreToolUse`, `PostToolUse` y `MessageDisplay` de los `hooks` de cada `.claude/settings.json` (o vuelve a una versión anterior con `git restore`).
+### 9. Mod de privacidad (opcional)
+Los hooks ven las salidas de las herramientas, pero no todo lo que sale hacia el modelo. El mod (`sistema/mod-privacidad/`, un plugin de Claude Code) sustituye en memoria los datos personales por marcadores en todo lo que se envía: tu mensaje, ficheros con @, `CLAUDE.md`, skills, resultados de herramientas, subagentes y compactación. Usa el mismo filtro, el mismo mapa y los mismos marcadores que `anon.mjs` (a través de `sistema/privacidad/lote.mjs`). Con el mod activo, el hook de tu mensaje ya no lo retiene: sale reescrito con marcadores.
+```
+node sistema/mod-privacidad/instalar.mjs --instalar [--binarios dejar|retener]   # para todas tus sesiones de Claude Code
+node sistema/mod-privacidad/instalar.mjs --estado
+node sistema/mod-privacidad/instalar.mjs --desinstalar
+claude --plugin-dir sistema/mod-privacidad                                     # probarlo sin instalarlo
+```
+`--instalar` enlaza `~/.local/share/vg-ia/lote.mjs` al filtro, da de alta el catálogo local y el plugin a nivel de usuario (terminal, Desktop y VS Code) y escribe `VG_MOD_BINARIOS` en `~/.claude/settings.json`: `dejar` (por defecto) envía imágenes y PDF tal cual; `retener` los retiene y la IA deja de verlos. Tras cambiar el mod, repite `--instalar` y reinicia las sesiones abiertas. Los nombres que escribes en el mensaje no se tapan (el mod usa el filtro sin el servicio de nombres).
 
 ### Qué protege y qué no
 Protege:
@@ -316,7 +336,7 @@ Protege:
 No protege:
 - lo que el reconocedor no ve: un nombre raro o en un formato inesperado puede pasar; revisa las primeras copias y añádelo a `personas`;
 - lo que no son identificadores: el contexto (una dirección deducible, un cargo, una situación) puede delatar a alguien;
-- lo que escribes en el prompt salvo los identificadores críticos, las imágenes y lo que llega por conectores o navegador sin pasar por una herramienta filtrada;
+- sin el mod, lo que escribes en el prompt salvo los identificadores críticos; las imágenes y lo que llega por conectores o navegador sin pasar por una herramienta filtrada;
 - otras IA u otras herramientas: las denegaciones y los hooks solo los aplica Claude Code;
 - lo ya enviado: leer un fichero ya lo manda al proveedor;
 - un hook que pase de su tiempo (15 s) no se puede cerrar, y cada llamada suma unos 100 ms de arranque de Node.
@@ -335,7 +355,7 @@ Hay un perfil por carpeta: el de la raíz (coordinador general) y uno en cada á
 | `permissions.defaultMode` | `bypassPermissions` | autonomía: el agente no para a pedir permiso; la barrera son las denegaciones (se aplican en todos los modos), los hooks y las puertas humanas del `AGENTS.md`. Desde el `settings.json` del proyecto este modo no surte efecto: arranca con `claude --dangerously-skip-permissions` (lo hace el relevo) o ponlo en `~/.claude/settings.json` |
 | `permissions.deny` | ver abajo | lo que no debe pasar nunca, ni en modo Omitir permisos |
 | `hooks` | arranque y privacidad | rol y tarea al abrir; filtro de datos personales |
-| `model`, `effortLevel` y `modelSettings` | `opus`, `high` | el coordinador decide y revisa: es donde más rinde el modelo grande. El esfuerzo de `modelSettings.<modelo>` manda sobre el general para ese modelo |
+| `model`, `effortLevel` y `modelSettings` | `opus`, `medium` | el coordinador decide, planifica y ejecuta: Opus en `medium` rinde bien a menos coste; `high` solo para planificar o diagnosticar. El esfuerzo de `modelSettings.<modelo>` manda sobre el general para ese modelo |
 | `env.CLAUDE_CODE_SUBAGENT_MODEL` | `sonnet` | un subagente sin modelo propio no hereda Opus |
 | `env.CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` | `1` | los subagentes no lanzan otros: el plan sale de una lectura coherente |
 | `env.CLAUDE_CODE_DISABLE_FAST_MODE` | `1` | veto de `/fast` |
@@ -353,7 +373,7 @@ Hay un perfil por carpeta: el de la raíz (coordinador general) y uno en cada á
 - **Git local**: `git push`, `git remote add`, `git config --global`. Nada sale de la máquina por git.
 - **Red y sistema**: `curl` y `wget` (la red, por las herramientas que se ven y se filtran), `sudo`, `su`, `rm -rf`.
 - **Segundo proveedor de IA**: sus CLI y MCP (`agy`, `antigravity`, `nlm`, `notebooklm` y similares). Ver más abajo.
-- **Conectores**: enviar, reenviar, borrar, etiquetar o marcar correo y modificar calendario o SharePoint: son puertas humanas. Leer correo y preparar borradores no se deniega; Drive, Calendar y las búsquedas de calendario y SharePoint, sí: el método no los usa y solo ampliarían lo que llega a la sesión.
+- **Conectores**: enviar, reenviar, etiquetar o marcar correo y modificar calendario o SharePoint: son puertas humanas. Borrar (correo, eventos, etiquetas, ficheros de SharePoint) no se deniega: pide tu confirmación (`permissions.ask`). Leer correo y preparar borradores no se deniega; Drive, Calendar y las búsquedas de calendario y SharePoint, sí: el método no los usa y solo ampliarían lo que llega a la sesión.
 - **Facturación**: `Workflow`, `ScheduleWakeup` y `ReportFindings` (ver vetos).
 - **Datos personales**: el Archivo (`Read`/`Edit` y lectores de shell como `cat`, `pdftotext`, `grep` o `cp` sobre `Documents/Archivo`), el mapa y `config.json` de `~/.local/share/vg-ia/`.
 
@@ -362,10 +382,10 @@ Las denegaciones solo las aplica Claude Code: otra IA en el mismo vault no las v
 ### Modelo y esfuerzo por rol
 | Rol | Modelo y esfuerzo | Cuándo |
 |---|---|---|
-| Coordinador (sesión) | Opus, `high` | siempre |
-| `planificador` | Opus, `high` | trabajo de varios ficheros, forma nueva de trabajar o premisas sin comprobar |
+| Coordinador (sesión) | Opus, `medium` (`high` para planificar o diagnosticar) | siempre; planifica y ejecuta él mismo |
+| `planificador` | Opus, `high` | solo un plan grande e incierto, cuando el coordinador lo pide |
 | `ejecutora-mecanica` | Haiku, `high` | cambios literales: sustituir un texto dado, copiar, mover |
-| `ejecutora` | Sonnet, `medium` | tanda acotada y bien especificada |
+| `ejecutora` | Sonnet, `medium` | trabajo acotado y bien especificado |
 | `ejecutora-dura` | Opus, `medium` | varios ficheros con criterio, bug difícil o tras un fallo verificado de la anterior |
 | `revisor` | Opus, `high` | lo arriesgado (seguridad, datos, irreversible) antes de cerrar |
 | `probador-ui` | Sonnet, `medium` | probar una interfaz web con Playwright CLI |

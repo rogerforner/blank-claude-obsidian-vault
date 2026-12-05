@@ -1,6 +1,6 @@
 ---
 name: planificador
-description: Planifica un trabajo no trivial del coordinador y lo parte en tandas pequeñas que pueda ejecutar el subagente ejecutora. Úsalo antes de cambiar nada cuando el trabajo toque varios ficheros, estrene una forma de trabajar o se apoye en premisas que el coordinador no ha comprobado. Su único entregable es trabajo/<id>/plan.md, con la columna Ejecuta de cada tanda según la escalera de modelos (ejecutora-mecanica, ejecutora, ejecutora-dura, revisor).
+description: Planifica un trabajo grande e incierto cuando el coordinador lo pide (lo normal es que el coordinador planifique y ejecute en su sesión). Su único entregable es trabajo/<id>/plan.md, con hitos y su comprobación, y la columna Ejecuta solo en los que compense delegar (ejecutora-mecanica, ejecutora, ejecutora-dura, revisor).
 model: opus
 effort: high
 tools: Read, Grep, Glob, Bash, Write

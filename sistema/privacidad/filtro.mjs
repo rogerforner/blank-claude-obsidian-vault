@@ -7,8 +7,10 @@
 //             solo cuando el destino es la bandeja del Archivo (salida autorizada)
 //   pantalla  MessageDisplay: rehidrata solo en pantalla (lo guardado y lo que ve el modelo no cambian)
 import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { RAIZ, bateria, afirma, tmp, limpiaTmp, ejecuta } from '../lib.mjs';
@@ -28,6 +30,9 @@ const AYUDA = 'Uso: node sistema/privacidad/filtro.mjs [--canario] [--medir] [--
   + '  Reconoce, con los patrones de sistema/anon/motor.py: DNI/NIE (letra mod 23; tambien sin el cero inicial, con ceros de mas o partidos por OCR), IBAN (mod 97), tarjeta (Luhn y BIN), NSS (mod 97,\n'
   + '  con separadores o contexto), CIP CatSalut (4 letras y 10 cifras) y CIP-SNS (con contexto), polizas (patrones "polizas" de\n'
   + '  ~/.local/share/vg-ia/config.json) y todo dato real que ya este en el mapa (~/.local/share/vg-ia/mapa.db).\n'
+  + '  Nombres, telefonos, correos y direcciones nuevos: con el motor residente (sistema/anon/servicio.mjs), solo en el alcance de\n'
+  + '  "ner" de config.json (por defecto, el correo de Gmail y Microsoft 365 y el Read de documentos .txt, .eml, .csv, .html...;\n'
+  + '  nunca codigo ni Bash). En ese alcance, si el servicio no responde, la salida se retiene (fallo cerrado).\n'
   + '  --canario   comprueba en memoria (sin tocar el mapa) que el filtro sustituye un IBAN y un DNI sinteticos; sale 1 si no\n'
   + '  --medir     latencia por llamada del hook post (proceso nuevo, como lo lanza Claude Code) con un mapa temporal\n'
   + '  --prueba [--rojo] | --ayuda.  Salida: 0 bien; 1 fallo; 2 error de uso.';
@@ -176,21 +181,57 @@ export function detecta(texto, cx) {
 }
 
 // Sustituye los tramos por sus marcadores (los crea en el mapa si hace falta). Devuelve { salida, n, tramos }.
-export function filtrar(texto, cx) {
-  const tramos = detecta(texto, cx);
+export function filtrar(texto, cx, extra = null) {
+  const tramos = extra && extra.length ? fusiona(texto, detecta(texto, cx), extra) : detecta(texto, cx);
   if (!tramos.length) return { salida: texto, n: 0, tramos };
   const db = cx.abre();
   let salida = '', pos = 0;
   db.exec('BEGIN IMMEDIATE');
   try {
     for (const s of tramos) {
-      s.codigo = codigoPara(db, s.tipo, texto.slice(s.ini, s.fin)).codigo;
+      s.codigo = codigoPara(db, s.tipo, texto.slice(s.ini, s.fin), s.poblacion).codigo;
       salida += texto.slice(pos, s.ini) + s.codigo;
       pos = s.fin;
     }
     db.exec('COMMIT');
   } catch (e) { try { db.exec('ROLLBACK'); } catch { /* nada */ } throw e; }
   return { salida: salida + texto.slice(pos), n: tramos.length, tramos };
+}
+
+// ---------- nombres nuevos: motor residente (sistema/anon/servicio.py) ----------
+// Los tramos del servicio vienen en UTF-16 (los de JavaScript). Ganan los de detecta (identificadores con control y lo ya conocido).
+export function fusiona(texto, tramos, extra) {
+  const out = [...tramos];
+  for (const s of extra) {
+    if (!(s.tipo in PRIORIDAD)) continue;
+    if (texto.slice(s.ini, s.fin) !== s.valor) throw new Error('el servicio de nombres ha devuelto tramos que no cuadran con el texto');
+    if (out.some((t) => s.ini < t.fin && t.ini < s.fin)) continue;
+    out.push({ ini: s.ini, fin: s.fin, tipo: s.tipo, ...(s.poblacion ? { poblacion: s.poblacion } : {}) });
+  }
+  return out.sort((a, b) => a.ini - b.ini);
+}
+export const NER_HERRAMIENTAS = ['^mcp__claude_ai_Gmail__', '^mcp__claude_ai_Microsoft_365__'];
+export const NER_EXTENSIONES = ['.txt', '.text', '.eml', '.emlx', '.mbox', '.csv', '.tsv', '.rtf', '.html', '.htm', '.vcf', '.ics'];
+export const socketNer = () => process.env.VG_PRESIDIO_SOCK || path.join(os.homedir(), '.local', 'share', 'vg-ia', 'presidio.sock');
+// En el alcance: herramientas de "ner.herramientas" (expresiones) y Read de ficheros con extension de "ner.extensiones". "ner.activo": false lo apaga.
+export function alcanceNer(e, cfg) {
+  const n = (cfg && cfg.ner) || {};
+  if (n.activo === false) return false;
+  const tool = String(e.tool_name || '');
+  if ((n.herramientas || NER_HERRAMIENTAS).some((r) => new RegExp(r).test(tool))) return true;
+  if (tool === 'Read') return (n.extensiones || NER_EXTENSIONES).includes(path.extname(String((e.tool_input || {}).file_path || '')).toLowerCase());
+  return false;
+}
+export function pideNer(peticion, ms = 12000) {
+  return new Promise((ok, ko) => {
+    const c = net.connect(socketNer());
+    let s = '';
+    const t = setTimeout(() => { c.destroy(); ko(new Error('el servicio de nombres no responde en ' + ms + ' ms')); }, ms);
+    c.on('connect', () => c.end(JSON.stringify(peticion)));
+    c.on('data', (d) => { s += d; });
+    c.on('end', () => { clearTimeout(t); try { const j = JSON.parse(s); if (j.error) ko(new Error('el servicio de nombres falla: ' + j.error)); else ok(j); } catch { ko(new Error('el servicio de nombres responde algo que no es JSON')); } });
+    c.on('error', (e) => { clearTimeout(t); ko(new Error('el servicio de nombres no esta en marcha (' + e.code + '): node sistema/anon/servicio.mjs --estado')); });
+  });
 }
 
 // Recorre un valor JSON y aplica f a cada cadena; devuelve [nuevo, cambiado]. No toca datos binarios (base64).
@@ -208,17 +249,40 @@ export function recorre(v, f, k = '') {
 const cadenas = (v, out = []) => { recorre(v, (s) => { out.push(s); return s; }); return out; };
 
 // ---------- hooks ----------
-export function hookPost(e) {
+export async function hookPost(e) {
   enBandeja600(e);
+  const cfg = leeConfig();
+  let extra = null;
+  if (alcanceNer(e, cfg)) {
+    extra = new Map();
+    // un solo presupuesto para todas las cadenas, por debajo de los 15 s del hook: si se agota, se retiene (fallo cerrado)
+    const limite = Date.now() + 12000;
+    for (const s of new Set(cadenas(e.tool_response))) {
+      if (s.trim().length < 3) continue;
+      const queda = limite - Date.now();
+      if (queda < 200) throw new Error('el servicio de nombres no ha terminado a tiempo');
+      extra.set(s, (await pideNer({ op: 'analiza', texto: s, personas: [], polizas: cfg.polizas, conservar: cfg.conservar }, queda)).spans);
+    }
+  }
   const cx = prepara();
   try {
-    const [nuevo, cambiado] = recorre(e.tool_response, (s) => filtrar(s, cx).salida);
+    const [nuevo, cambiado] = recorre(e.tool_response, (s) => filtrar(s, cx, extra && extra.get(s)).salida);
     return cambiado ? { hookSpecificOutput: { hookEventName: 'PostToolUse', updatedToolOutput: nuevo } } : null;
   } finally { cx.cierra(); }
 }
 
 const cola = (v) => '…' + v.replace(/[^A-Za-z0-9]/g, '').slice(-3);
+// Con el mod de privacidad instalado y activo, el prompt ya sale reescrito: no se bloquea. Sin el mod, se bloquea.
+export function modActivo() {
+  if (process.env.VG_MOD_ACTIVO) return process.env.VG_MOD_ACTIVO === '1'; // pruebas
+  try {
+    const s = JSON.parse(fs.readFileSync(path.join(os.homedir(), '.claude', 'settings.json'), 'utf8'));
+    const enlace = path.join(os.homedir(), '.local', 'share', 'vg-ia', 'lote.mjs');
+    return (s.enabledPlugins || {})['mod-privacidad@local'] === true && fs.existsSync(enlace);
+  } catch { return false; }
+}
 export function hookPrompt(e) {
+  if (modActivo()) return null;
   const texto = String(e.prompt || '');
   const cx = prepara({ db: null, soloCriticos: true });
   const tramos = detecta(texto, cx).filter((s) => CRITICOS.has(s.tipo));
@@ -292,6 +356,12 @@ export function canario(dirProyecto) {
       const falta = ['PostToolUse', 'PreToolUse', 'UserPromptSubmit'].filter((ev) => !JSON.stringify(h[ev] || '').includes('privacidad/hook.mjs'));
       if (falta.length) return { ok: false, motivo: 'faltan hooks en .claude/settings.json: ' + falta.join(', ') };
     }
+    const n = (leeConfig().ner || {});
+    // ping de verdad (un socket huerfano existe pero no responde): proceso aparte con tiempo maximo, porque el canario es sincrono
+    if (n.activo !== false) {
+      const ping = spawnSync(process.execPath, ['-e', "const c=require('net').connect(process.argv[1]);let s='';c.on('connect',()=>c.end('{\"op\":\"ping\"}'));c.on('data',d=>s+=d);c.on('end',()=>process.stdout.write(s));c.on('error',()=>{})", socketNer()], { encoding: 'utf8', timeout: 3000 });
+      if (!/"ok":\s*true/.test(ping.stdout || '')) return { ok: false, motivo: 'el servicio de nombres no responde (node sistema/anon/servicio.mjs --estado)' };
+    }
     return { ok: true, ms: Math.round(performance.now() - t0) };
   } catch (e) { return { ok: false, motivo: String(e && e.message || e).slice(0, 120) }; }
 }
@@ -324,8 +394,20 @@ async function prueba(rojo) {
   const ARCH = path.join(d, 'Archivo');
   fs.mkdirSync(path.join(ARCH, BANDEJA), { recursive: true });
   fs.mkdirSync(path.join(d, 'vault', 'sistema'), { recursive: true });
-  const env = { VG_MAPA: path.join(d, 'local', 'mapa.db'), VG_ANON_CONFIG: path.join(d, 'config.json'), VG_RAIZ: path.join(d, 'vault') };
+  const SOCK = path.join(d, 'ner.sock');
+  const env = { VG_MAPA: path.join(d, 'local', 'mapa.db'), VG_ANON_CONFIG: path.join(d, 'config.json'), VG_RAIZ: path.join(d, 'vault'), VG_PRESIDIO_SOCK: SOCK, VG_MOD_ACTIVO: '0' };
   fs.writeFileSync(env.VG_ANON_CONFIG, JSON.stringify({ polizas: ['QX-\\d{6}', '(?i)ref\\.? (?P<n>ZZ\\d{5})'], archivo: ARCH }));
+  // servicio de nombres simulado, en otro proceso (las llamadas al hook son sincronas): marca "Marta Ribas Puig" y cuenta las peticiones
+  const SIM = path.join(d, 'sim.mjs'), CUENTA = path.join(d, 'sim.cuenta');
+  fs.writeFileSync(SIM, "import net from 'node:net'; import fs from 'node:fs'; const [sock, cuenta, modo] = process.argv.slice(2); let n = 0;\n"
+    + "net.createServer((c) => { let s = ''; c.on('data', (x) => { s += x; }); c.on('end', () => { const j = JSON.parse(s); fs.writeFileSync(cuenta, String(++n));\n"
+    + "  const spans = []; const re = /Marta Ribas Puig|Nerea Ullot Pascual|Joan Mas Coll/g; let m; while ((m = re.exec(j.texto || ''))) spans.push({ ini: m.index + (modo === 'mal' ? 1 : 0), fin: m.index + m[0].length, tipo: 'PER', valor: m[0] });\n"
+    + "  c.end(JSON.stringify(j.op === 'ping' ? { ok: true } : { spans, modelo: 'sim' })); }); }).listen(sock, () => console.log('listo'));\n");
+  const simula = async (modo = '') => { const p = spawn(process.execPath, [SIM, SOCK, CUENTA, modo], { stdio: ['ignore', 'pipe', 'inherit'] }); await new Promise((ok) => p.stdout.once('data', ok)); return p; };
+  const para = async (p) => { p.kill(); await new Promise((ok) => p.once('exit', ok)); try { fs.unlinkSync(SOCK); } catch { /* ya no esta */ } };
+  const cuenta = () => (fs.existsSync(CUENTA) ? Number(fs.readFileSync(CUENTA, 'utf8')) : 0);
+  const leer = (f, content) => ({ hook_event_name: 'PostToolUse', tool_name: 'Read', tool_input: { file_path: path.join(d, f) }, tool_use_id: 't9',
+    tool_response: { type: 'text', file: { filePath: path.join(d, f), content, numLines: 1, startLine: 1, totalLines: 1 } } });
   const hook = (ev, obj, extra = {}) => {
     const r = ejecuta(HOOK, [ev], { cwd: d, env: { CLAUDE_CODE_ENTRYPOINT: 'cli', ...env, ...extra }, input: JSON.stringify(obj) });
     let j = null; try { j = r.stdout.trim() ? JSON.parse(r.stdout) : null; } catch { /* no es JSON */ }
@@ -438,9 +520,19 @@ async function prueba(rojo) {
       afirma(r.j && r.j.hookSpecificOutput.displayContent === 'El ' + s.dni1 + ' y el [DNI-99]\n' && n.stdout === '' && p.code === 0 && p.stdout === '', r.out + n.out + p.out);
     }],
     ['opcion desconocida: sale 2', () => afirma(ejecuta(AQUI, ['--hook', 'post'], { cwd: d, env, input: '{}' }).code === 2, 'codigo')],
-    ['canario en memoria: OK y no crea mapa', () => {
-      const r = ejecuta(AQUI, ['--canario'], { cwd: d, env: { ...env, VG_MAPA: path.join(d, 'no', 'mapa.db') } });
-      afirma(r.code === 0 && /^filtro OK/.test(r.stdout) && !fs.existsSync(path.join(d, 'no')), r.out);
+    ['canario: un socket huerfano (existe pero nadie escucha) da KO', () => {
+      fs.writeFileSync(SOCK, '');
+      try { const r = ejecuta(AQUI, ['--canario'], { cwd: d, env: { ...env, VG_MAPA: path.join(d, 'no', 'mapa.db') } }); afirma(r.code === 1 && /no responde/.test(r.stdout), r.out); }
+      finally { fs.unlinkSync(SOCK); }
+    }],
+    ['canario en memoria: OK y no crea mapa; sin servicio de nombres (y "ner" activo), KO', async () => {
+      const ko = ejecuta(AQUI, ['--canario'], { cwd: d, env: { ...env, VG_MAPA: path.join(d, 'no', 'mapa.db') } });
+      afirma(ko.code === 1 && /servicio de nombres/.test(ko.stdout), 'sin servicio ' + ko.out);
+      const p = await simula();
+      try {
+        const r = ejecuta(AQUI, ['--canario'], { cwd: d, env: { ...env, VG_MAPA: path.join(d, 'no', 'mapa.db') } });
+        afirma(r.code === 0 && /^filtro OK/.test(r.stdout) && !fs.existsSync(path.join(d, 'no')), r.out);
+      } finally { await para(p); }
     }],
     ['canario: detecta hooks sin instalar en settings.json', () => {
       fs.mkdirSync(path.join(d, 'p', '.claude'), { recursive: true });
@@ -466,6 +558,48 @@ async function prueba(rojo) {
       const tocados = negativos.filter((x) => !/^612 /.test(x) && !c.includes(x));
       const n = (c.match(/\[DNI-\d+(?:~\d+)?\]/g) || []).length;
       afirma(r.code === 0 && vivos.length === 0 && tocados.length === 0 && n === positivos.length, 'vivos ' + vivos.length + ' | negativos tocados ' + tocados.join(' ; ') + ' | marcadores ' + n + '/' + positivos.length + ' | ' + r.out);
+    }],
+    ['nombres nuevos: Read de un .txt y correo de Gmail pasan por el servicio; codigo y .md, no', async () => {
+      const p = await simula();
+      try {
+        const r = hook('post', leer('carta.txt', 'Querida Marta Ribas Puig: te escribo.'));
+        afirma(r.j && r.j.hookSpecificOutput.updatedToolOutput.file.content === 'Querida [M. R. P.]: te escribo.', 'txt ' + r.out);
+        const g = hook('post', { hook_event_name: 'PostToolUse', tool_name: 'mcp__claude_ai_Gmail__get_message', tool_input: {}, tool_use_id: 't8',
+          tool_response: [{ type: 'text', text: 'De: Marta Ribas Puig. Asunto: cena' }] });
+        afirma(g.j && g.j.hookSpecificOutput.updatedToolOutput[0].text === 'De: [M. R. P.]. Asunto: cena', 'gmail ' + g.out);
+        const antes = cuenta();
+        const c = hook('post', leer('a.mjs', 'const autora = "Nerea Ullot Pascual";'));
+        const m = hook('post', leer('nota.md', 'Nerea Ullot Pascual'));
+        afirma(c.stdout === '' && m.stdout === '' && cuenta() === antes, 'fuera del alcance ' + c.out + m.out);
+      } finally { await para(p); }
+    }],
+    ['nombres nuevos: en el alcance, sin servicio o con tramos que no cuadran, se retiene (fallo cerrado)', async () => {
+      const r = hook('post', leer('carta.txt', 'Querida Nerea Ullot Pascual: te escribo.'));
+      afirma(r.j && !JSON.stringify(r.j).includes('Nerea') && JSON.stringify(r.j).includes('retenido'), 'sin servicio ' + r.out);
+      const p = await simula('mal');
+      try {
+        const m = hook('post', leer('carta.txt', 'Querida Nerea Ullot Pascual: te escribo.'));
+        afirma(m.j && !JSON.stringify(m.j).includes('Nerea') && JSON.stringify(m.j).includes('retenido'), 'tramos malos ' + m.out);
+      } finally { await para(p); }
+    }],
+    ['nombres nuevos: "ner": {"activo": false} lo apaga; "extensiones" lo amplia', async () => {
+      const cfg = JSON.parse(fs.readFileSync(env.VG_ANON_CONFIG, 'utf8'));
+      const f2 = path.join(d, 'config-ner.json');
+      fs.writeFileSync(f2, JSON.stringify({ ...cfg, ner: { activo: false } }));
+      const r = hook('post', leer('carta.txt', 'Querida Joan Mas Coll.'), { VG_ANON_CONFIG: f2 });
+      afirma(r.stdout === '', 'apagado ' + r.out);
+      const p = await simula();
+      try {
+        fs.writeFileSync(f2, JSON.stringify({ ...cfg, ner: { extensiones: ['.md'] } }));
+        const m = hook('post', leer('nota.md', 'Firma Joan Mas Coll'), { VG_ANON_CONFIG: f2 });
+        afirma(m.j && m.j.hookSpecificOutput.updatedToolOutput.file.content === 'Firma [J. M. C.]', 'ampliado ' + m.out);
+      } finally { await para(p); }
+    }],
+    ['prompt: con el mod activo no bloquea (el mod reescribe); sin el, bloquea', () => {
+      const r = hook('prompt', { hook_event_name: 'UserPromptSubmit', prompt: 'Mi DNI ' + s.dni1 }, { VG_MOD_ACTIVO: '1', VG_MAPA: path.join(d, 'local4', 'mapa.db') });
+      afirma(r.code === 0 && r.stdout === '', 'con mod ' + r.out);
+      const b = hook('prompt', { hook_event_name: 'UserPromptSubmit', prompt: 'Mi DNI ' + s.dni1 }, { VG_MOD_ACTIVO: '0', VG_MAPA: path.join(d, 'local4', 'mapa.db') });
+      afirma(b.j && b.j.decision === 'block', 'sin mod ' + b.out);
     }],
     ['prompt: un DNI partido por espacios tambien se retiene', () => {
       const p = casosDni().positivos.find((x) => /^\d{4} \d{4} /.test(x));

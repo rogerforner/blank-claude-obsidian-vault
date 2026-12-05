@@ -1,14 +1,17 @@
 ---
 name: tarea-planificar
-description: "Úsala cuando la tarea no sea trivial (varios ficheros, forma de trabajar nueva o premisas sin comprobar): el planificador escribe el plan en la carpeta de trabajo de la tarea y cada tanda la ejecuta una ejecutora, una tras otra."
+description: "Úsala cuando la tarea no sea trivial (varios ficheros, forma de trabajar nueva o premisas sin comprobar): planificas tú, con el plan en trabajo/<id>/plan.md, y lo ejecutas tú hito a hito en esta sesión; subagentes solo donde compensan."
 ---
 
-# Planificar y ejecutar una tarea por tandas
+# Planificar y ejecutar una tarea no trivial
 
-1. Crea `trabajo/<id>/` en la carpeta del área (`<id>` = id de la tarea en tareas.db).
-2. Lanza el subagente `planificador` con un encargo corto: id de la tarea, qué hay que conseguir, qué leer (la columna `leer`; `tareas.mjs ver <id>`), y que escriba `trabajo/<id>/plan.md`. Al volver, `git status --short` debe mostrar solo ese fichero.
-3. Lee el resumen y el plan. Si trae premisas falsas, corrige el encargo (y `tareas.mjs cambiar <id> --contexto … --siguiente …`) antes de ejecutar nada.
-4. Por cada tanda, en orden: lanza el subagente que marca su columna Ejecuta (`ejecutora-mecanica`, `ejecutora` o `ejecutora-dura`) con el texto de esa tanda del plan; revisa su informe y el diff. Escalera: si falla de forma verificada (la comprobación no pasa), repite una vez con el escalón siguiente (mecanica → ejecutora → ejecutora-dura); si se saltó ficheros o pruebas, repite en el mismo escalón con instrucciones más precisas. Si tras el escalón más alto sigue sin pasar, no sigas: nota de bloqueo en la tarea. Las tandas `revisor` devuelven hallazgos: arréglalos antes de cerrar. Una ejecutora a la vez salvo tandas independientes en worktrees.
-5. Al cerrar cada tanda o bloque: `tareas.mjs nota <id> "tanda N hecha: …"` y commit por pathspec de los ficheros de la tanda (`git add <rutas>` y `git commit -m "…" -- <rutas>`).
-6. Tanda que llega a una puerta humana (entregar fuera, dinero, firmar, irreversible): para, `tareas.mjs cambiar <id> --estado espera_director --quien director --siguiente "…"` y avisa.
-7. Plan terminado y comprobado: skill `tarea-cerrar` (borra `trabajo/<id>/` con el plan).
+1. Si hay dudas, modo plan. El plan, breve, en `trabajo/<id>/plan.md`: hitos, cada uno con su comprobación (test, comando o estado esperado). Las premisas sin comprobar se comprueban antes de cambiar nada.
+2. Ejecuta tú cada hito, en orden, en esta sesión. Al cerrar uno: comprobación en verde, `tareas.mjs nota <id> "hito N: …"` y commit por pathspec (`git add <rutas>` y `git commit -m "…" -- <rutas>`).
+3. Delega en un subagente solo si compensa (cada uno arranca con unos 16.000 tokens y sin tu contexto):
+   - salida muy larga que no vas a releer (barridos, logs, baterías): `ejecutora-mecanica` (Haiku) o `ejecutora` (Sonnet), que devuelven un resumen;
+   - trabajo independiente en paralelo, en worktrees;
+   - un plan grande e incierto: `planificador`.
+   Si un subagente falla de forma verificada, repite una vez en el escalón siguiente (mecanica → ejecutora → ejecutora-dura); si sigue sin pasar, nota de bloqueo.
+4. Revisor: una ronda, solo antes de algo irreversible o de publicar, con la comprobación ya en verde. Solo cuentan los hallazgos con reproducción.
+5. Puerta humana: para, deja opciones y recomendación en la tarea, `tareas.mjs cambiar <id> --estado espera_director --quien director --siguiente "…"` y avisa.
+6. Terminado y comprobado: skill `tarea-cerrar` (borra `trabajo/<id>/` con el plan).
