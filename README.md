@@ -57,7 +57,7 @@ Repositorio: https://github.com/rogerforner/blank-claude-obsidian-vault
 
 **Puertas humanas.** Enviar algo fuera (un correo, un registro, un trámite), comprometer dinero, firmar o hacer algo irreversible: el agente lo prepara, se para y te avisa. Por qué: es lo único que git no puede deshacer.
 
-**Planificar y ejecutar por partes.** Para un trabajo no trivial, el coordinador escribe un plan breve en `trabajo/<id>/plan.md`, partido en hitos con su comprobación, y lo ejecuta él mismo hito a hito, con un commit por hito. Solo delega en un subagente cuando compensa: salidas muy largas (Haiku o Sonnet devuelven un resumen), trabajo en paralelo o un plan grande e incierto (`planificador`, Opus). Un `revisor` (Opus) hace una sola ronda, solo antes de algo irreversible o de publicar.
+**Planificar y ejecutar por partes.** Para un trabajo no trivial, el coordinador escribe un plan breve en `trabajo/<id>/plan.md`, partido en hitos con su comprobación, y lo ejecuta él mismo hito a hito, con un commit por hito. Solo delega en un subagente cuando compensa: salidas muy largas que no va a releer, trabajo independiente en paralelo (worktrees) o búsquedas en mucho código (`Explore`); para hacer cambios, `ejecutora`, con el modelo que pida la dificultad. Un `revisor` (Opus) hace una sola ronda, solo antes de algo irreversible o de publicar.
 
 **Un script vigila el orden.** `sistema/orden.mjs` comprueba que cada cosa esté en su sitio, que los `AGENTS.md` no pasen de su tamaño, que no haya rutas de tu ordenador ni contraseñas en lo guardado, que `trabajo/<id>/` solo exista mientras su tarea está abierta y que no haya tareas caducadas. Se ejecuta solo antes de cada commit.
 
@@ -179,7 +179,7 @@ Los commits se hacen nombrando los ficheros (`git add <rutas>` y `git commit -m 
 ├── .agents/skills -> ../.claude/skills   las mismas skills para otras herramientas que lean AGENTS.md
 ├── .claude/
 │   ├── settings.json         perfil del general: permisos, denegaciones, hooks, modelo
-│   ├── agents/               subagentes: planificador, ejecutora-mecanica, ejecutora, ejecutora-dura, revisor, probador-ui
+│   ├── agents/               subagentes: ejecutora, revisor, probador-ui
 │   └── skills/               area-nueva, proyecto-nuevo, script-nuevo, tarea-cerrar, tarea-planificar
 ├── sistema/                  scripts comunes, cada uno con --ayuda y --prueba
 │   ├── tareas.mjs            la base: siguiente, lista, ver, nueva, cambiar, cerrar, nota, decision, hecho, buscar, sql, areas
@@ -262,7 +262,7 @@ Ejemplo con datos inventados:
 - `archivo`: dónde está el Archivo. Si lo cambias, cambia también todas las prohibiciones `Documents/Archivo` de `.claude/settings.json` (y las de cada área), o la IA podrá leer los originales.
 - `polizas`: patrones extra de pólizas, contratos o números de cliente (expresiones regulares de Python; si tienen un grupo, solo se sustituye el grupo).
 - `personas`: nombres que se sustituyen siempre, aunque el motor no los reconozca (por ejemplo, los que más se repiten en tus papeles).
-- `conservar`: palabras que no se tocan aunque parezcan un nombre (empresas, marcas, lugares).
+- `conservar`: palabras que no se tocan aunque parezcan un nombre (empresas, marcas, lugares). Amplía la lista `NO_SON_PERSONAS` de `sistema/privacidad/filtro.mjs`, que ya trae productos y términos técnicos que el reconocedor de nombres toma por personas (Claude Code, Playwright CLI…): lo que esté en una de las dos no se sustituye como persona, aunque ya esté en el mapa. Añade aquí lo tuyo en vez de editar el filtro.
 - `ner` (opcional): alcance del filtro de nombres en tiempo real (ver [paso 8](#8-hooks-de-privacidad)). `{"activo": false}` lo apaga; `"extensiones"` amplía los ficheros que mira.
 
 Este fichero lleva datos reales: no lo copies al vault ni se lo enseñes a la IA (lo tiene prohibido).
@@ -383,14 +383,11 @@ Las denegaciones solo las aplica Claude Code: otra IA en el mismo vault no las v
 | Rol | Modelo y esfuerzo | Cuándo |
 |---|---|---|
 | Coordinador (sesión) | Opus, `medium` (`high` para planificar o diagnosticar) | siempre; planifica y ejecuta él mismo |
-| `planificador` | Opus, `high` | solo un plan grande e incierto, cuando el coordinador lo pide |
-| `ejecutora-mecanica` | Haiku, `high` | cambios literales: sustituir un texto dado, copiar, mover |
-| `ejecutora` | Sonnet, `medium` | trabajo acotado y bien especificado |
-| `ejecutora-dura` | Opus, `medium` | varios ficheros con criterio, bug difícil o tras un fallo verificado de la anterior |
+| `ejecutora` | Sonnet, `medium` por defecto; el coordinador elige al lanzarla: Haiku si es literal, Opus si pide criterio o ya falló | un encargo acotado fuera de su contexto (largo o en paralelo, en un worktree) |
 | `revisor` | Opus, `high` | lo arriesgado (seguridad, datos, irreversible) antes de cerrar |
 | `probador-ui` | Sonnet, `medium` | probar una interfaz web con Playwright CLI |
 
-Por qué: escalar tras un fallo verificado da casi el resultado del modelo mayor a menor coste; Sonnet en esfuerzos altos rinde menos y cuesta más que Opus en `high`, así que nunca se sube Sonnet por encima de `medium`: si hace falta más, es `ejecutora-dura`. El modelo y el esfuerzo de cada subagente están en su cabecera (`.claude/agents/*.md`).
+Por qué: un solo subagente de cambios con el modelo elegido por encargo evita mantener una escalera de agentes; Sonnet en esfuerzos altos rinde menos y cuesta más que Opus, así que si hace falta más, se lanza `ejecutora` con Opus. El modelo y el esfuerzo de cada subagente están en su cabecera (`.claude/agents/*.md`).
 
 ### Vetos de facturación
 - **`/fast`**, vetado (`CLAUDE_CODE_DISABLE_FAST_MODE=1`).

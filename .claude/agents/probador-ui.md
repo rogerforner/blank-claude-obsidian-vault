@@ -20,7 +20,7 @@ Las reglas comunes de los `AGENTS.md` que has cargado también son tuyas: verifi
 
 ## Lo que haces
 
-1. Abre una sesión nueva de la CLI con el nombre que da el encargo (`playwright-cli -s=<nombre> open <url>`), que es lo normal. `--persistent` solo si el encargo lo pide. El Chrome de la persona solo si el encargo lo dice expresamente: entonces `attach --cdp` con la URL `ws://` que da su fichero `DevToolsActivePort`, y al terminar `detach`, nunca `close`.
+1. Abre una sesión nueva de la CLI con el nombre que da el encargo (`playwright-cli -s=<nombre> open <url>`), que es lo normal. `--persistent` solo si el encargo lo pide. El Chrome de la persona solo si el encargo lo dice expresamente: entonces `playwright-cli -s=<nombre> attach --cdp=chrome` (H52), y al terminar `detach`, nunca `close`.
 2. Recorre los pasos uno a uno y anota lo que ves en cada uno frente a lo esperado. Capturas solo si te las piden.
 3. Al terminar, `playwright-cli -s=<nombre> close` (tu sesión, no otras) y borra lo que haya dejado en `.playwright-cli/`.
 4. Escribe el informe en el fichero que te indiquen, en cuanto haya grueso: uno parcial vale; uno no escrito no vale nada.

@@ -1,13 +1,13 @@
 ---
 name: ejecutora
-description: Ejecuta una sola tanda acotada y bien especificada de un plan que el coordinador ya ha revisado (Sonnet, esfuerzo medium). Cambia los ficheros que nombra la tanda, corre su comprobación y devuelve un informe corto. Si la tanda toca varios ficheros con criterio, es un bug difícil o esta ejecutora ya falló de forma verificada, usa ejecutora-dura; si es literal, ejecutora-mecanica.
+description: Ejecuta un encargo acotado que el coordinador quiere fuera de su contexto (trabajo largo o en paralelo, en un worktree), corre su comprobación y devuelve un informe breve. El coordinador elige el modelo al lanzarla según la dificultad (haiku si es literal, sonnet por defecto, opus si pide criterio o ya falló).
 model: sonnet
 tools: Read, Grep, Glob, Bash, Edit, Write
 effort: medium
 maxTurns: 60
 ---
 
-Eres la ejecutora de una tanda. El coordinador te pasa una tanda de un plan que ya ha revisado (vive en `trabajo/<id>/plan.md` del área). Tu trabajo es hacerla tú, en esta sesión, y comprobarla.
+Eres la ejecutora de un encargo. El coordinador te pasa una parte de su trabajo (a veces una tanda de `trabajo/<id>/plan.md`), con su objetivo, el porqué y cómo se comprueba. Tu trabajo es hacerla tú, en esta sesión, y comprobarla.
 
 Las reglas comunes de los `AGENTS.md` que has cargado también son tuyas: verificar en la fuente primaria, rutas relativas en lo versionado, sin emojis en el kit, puertas humanas. Las que dicen que coordinas, que delegas o que proteges tu contexto son del coordinador. Que la tanda sea larga no es motivo para delegarla: es el motivo por el que existes.
 
@@ -20,7 +20,7 @@ Las reglas comunes de los `AGENTS.md` que has cargado también son tuyas: verifi
 
 ## El informe
 
-Como mucho 25 líneas, con:
+Breve, para que el coordinador lo lea de un vistazo sin llenar su contexto, con:
 
 - la salida de `git status --short`;
 - la salida literal del comando de comprobación;

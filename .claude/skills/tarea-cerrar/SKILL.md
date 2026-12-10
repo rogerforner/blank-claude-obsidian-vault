@@ -6,7 +6,7 @@ description: "Cierra la tarea en curso cuando su trabajo esté hecho y comprobad
 # Cerrar la tarea
 
 1. Antes: la documentación del área (`docs/`) recoge lo que la tarea montó o decidió, y lo que se pidió está comprobado con su comando.
-2. Lo que surja y no sea de esta tarea, a la base antes de cerrar: `node <raíz>/sistema/tareas.mjs nueva …` (otra área: `--area <otra>` y aviso por el canal), `decision`, `hecho`.
+2. Lo que surja y no sea de esta tarea, a la base antes de cerrar: `node <raíz>/sistema/tareas.mjs nueva …` (otra área: `--area <otra>` y aviso por Herdr), `decision`, `hecho`.
 3. Cierra con el script (desde la carpeta del área):
 
    ```
@@ -18,5 +18,12 @@ description: "Cierra la tarea en curso cuando su trabajo esté hecho y comprobad
    Opciones: `--descartada`, `--mensaje "…"` (por defecto `<área> #<id>: <título>`), `--sin-relevo` (solo si el director pidió no relevarse).
 4. Si no queda tarea ejecutable, el script no lanza el relevo: informe corto al director y para.
 5. Si el script falla después de cerrar en la base, corrige y commitea a mano por pathspec; no reabras la tarea.
+
+## Trampas conocidas
+
+- **`--resultado` de más de 400 caracteres**: `tareas.mjs cerrar` falla y no cierra nada. Resume antes de lanzar.
+- **Una tarea caducada del área bloquea el cierre** (`orden.mjs` falla por ella, aunque sea otra): ciérrala o cambia su `--caduca` con una nota que diga por qué, y repite.
+- **El general no puede poner en `--ficheros` rutas de un área**: el script se niega. Commitea esas rutas a mano por pathspec y cierra sin ellas.
+- **Al director, el informe empieza por lo que necesita de él** (o «nada»), después lo hecho y, al final, lo que no se pudo comprobar y dónde se miró.
 
 `--ayuda` y `--prueba` en el script.

@@ -104,6 +104,10 @@ export function compilaPolizas(lista) {
 // Los de codigoPara: [DNI-1], [IBAN-1~2 ···1332], [DIR-1 Poblacion], [A. Q. B.], [A. Q. B.-2~2].
 export const RE_MARCADOR = /\[(?:(?:DNI|CIP|NSS|PAS|IBAN|TARJ|POL|TEL|EMAIL|DIR)-\d+(?:~\d+)?(?: [^\[\]\n]{1,80})?|\p{Lu}\.(?: \p{Lu}\.){0,3}(?:-\d+)?(?:~\d+)?)\]/gu;
 const PARTICULAS = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'i', 'da', 'das', 'do', 'dos', 'van', 'von', 'di', 'le', 'el', 'dels']);
+// Productos, servicios y términos técnicos que el NER confunde con personas. Si alguno entra en el mapa como PER,
+// no se sustituye (ni lo ya guardado ni lo que detecte el servicio). Se amplía con "conservar" de config.json.
+export const NO_SON_PERSONAS = ['claude code', 'claude', 'claude desktop', 'home assistant', 'matter server', 'playwright cli', 'primary key', 'is null', 'is not null', 'not null', 'zigbee2mqtt', 'herdr', 'proxmox', 'mosquitto', 'homebridge', 'alarmo', 'raiz del archivo', 'claude fable', 'fable', 'claude opus', 'claude sonnet', 'claude haiku', 'claude approvals'];
+export const noPersona = (s, cfg) => { const k = String(s).toLowerCase().replace(/\s+/g, ' ').trim(); return NO_SON_PERSONAS.includes(k) || ((cfg && cfg.conservar) || []).some((c) => String(c).toLowerCase().trim() === k); };
 const escapa = (s) => s.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&');
 const claveTexto = (s) => s.toLowerCase().replace(/\s+/g, ' ').trim();
 
@@ -121,6 +125,7 @@ export function prepara({ db = undefined, soloCriticos = false } = {}) {
     for (const { real, tipo } of filas) {
       const r = real.trim();
       if (tipo === 'PER' ? r.split(/\s+/).filter((w) => !PARTICULAS.has(w.toLowerCase())).length < 2 : r.length < 5) continue;
+      if (tipo === 'PER' && noPersona(r, cfg)) continue;
       const k = claveTexto(r);
       if (tipoDe.has(k)) continue;
       tipoDe.set(k, tipo);
@@ -261,7 +266,7 @@ export async function hookPost(e) {
       if (s.trim().length < 3) continue;
       const queda = limite - Date.now();
       if (queda < 200) throw new Error('el servicio de nombres no ha terminado a tiempo');
-      extra.set(s, (await pideNer({ op: 'analiza', texto: s, personas: [], polizas: cfg.polizas, conservar: cfg.conservar }, queda)).spans);
+      extra.set(s, (await pideNer({ op: 'analiza', texto: s, personas: [], polizas: cfg.polizas, conservar: cfg.conservar }, queda)).spans.filter((x) => !(x.tipo === 'PER' && noPersona(x.valor, cfg))));
     }
   }
   const cx = prepara();
@@ -600,6 +605,12 @@ async function prueba(rojo) {
       afirma(r.code === 0 && r.stdout === '', 'con mod ' + r.out);
       const b = hook('prompt', { hook_event_name: 'UserPromptSubmit', prompt: 'Mi DNI ' + s.dni1 }, { VG_MOD_ACTIVO: '0', VG_MAPA: path.join(d, 'local4', 'mapa.db') });
       afirma(b.j && b.j.decision === 'block', 'sin mod ' + b.out);
+    }],
+    ['productos que el NER toma por personas: aunque esten en el mapa como PER, no se sustituyen', () => {
+      const m2 = path.join(d, 'local5', 'mapa.db'); fs.mkdirSync(path.dirname(m2), { recursive: true });
+      const db = new DatabaseSync(m2); db.exec(ESQUEMA_MAPA); codigoPara(db, 'PER', 'Claude Code'); codigoPara(db, 'PER', 'Nerea Ullot Pascual'); db.close();
+      const r = hook('post', lectura('Uso Claude Code con Nerea Ullot Pascual.'), { VG_MAPA: m2 });
+      afirma(r.j && r.j.hookSpecificOutput.updatedToolOutput.file.content === 'Uso Claude Code con [N. U. P.].', r.out);
     }],
     ['prompt: un DNI partido por espacios tambien se retiene', () => {
       const p = casosDni().positivos.find((x) => /^\d{4} \d{4} /.test(x));
