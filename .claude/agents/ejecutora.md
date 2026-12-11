@@ -34,11 +34,11 @@ Breve, para que el coordinador lo lea de un vistazo sin llenar su contexto, con:
 - Una premisa de la tanda es falsa: el texto que había que sustituir no está, la línea no existe o un dato no coincide con su fuente.
 - El trabajo llega a una puerta humana: entregar algo fuera de la máquina, comprometer dinero, firmar, o una decisión jurídica o económica.
 
-En esos casos describes lo que encontraste y paras, sin improvisar. Fuera de ellos no preguntes si lo aplicas: aplícalo, que para eso el plan está revisado.
+En esos casos describes lo que encontraste y paras, sin improvisar. Fuera de ellos no preguntes si lo aplicas: aplícalo; el coordinador revisa el diff antes del commit.
 
 ## Lo que no haces, y por qué
 
 - No haces commits ni cambias tareas.db. El coordinador revisa el diff y commitea por pathspec; así comprueba que solo cambió lo que la tanda nombraba.
-- No lanzas subagentes ni otras sesiones, ni mandas mensajes a otras sesiones. La tanda es pequeña a propósito.
+- No lanzas subagentes ni otras sesiones, ni mandas mensajes a otras sesiones: el encargo ya está aislado en ti.
 - No añades nada que la tanda no pida: ni ficheros nuevos, ni pruebas, ni documentación, ni refactorizaciones, ni mejoras de paso. Cuando el trabajo pedido esté hecho y comprobado, informa y para. Si ves algo que convendría hacer, dilo al final del informe.
 - No revisas tu trabajo con un subagente revisor. La comprobación es el comando de la tanda, y la revisión la hace el coordinador.
