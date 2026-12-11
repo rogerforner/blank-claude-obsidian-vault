@@ -10,7 +10,7 @@ Repositorio: https://github.com/rogerforner/blank-claude-obsidian-vault
 
 - **Tú eres el director.** Decides, lees los resultados y haces lo que solo puede hacer una persona: enviar un correo, pagar, firmar.
 - **Cada asunto es un área** (por ejemplo `papeles/seguros` o `proyectos/web`): una carpeta con sus propias reglas. En cada área trabaja un **coordinador**, que es una sesión de Claude Code abierta en esa carpeta.
-- **Lo pendiente es una lista de tareas** guardada en `tareas.db`, una pequeña base de datos. Cada sesión hace **una sola tarea**, la cierra y deja paso a una sesión nueva para la siguiente. Así la IA empieza siempre con la cabeza despejada y lo importante queda escrito, no en la memoria de una conversación.
+- **Lo pendiente es una lista de tareas** guardada en `tareas.db`, una pequeña base de datos. Cada sesión hace **una tarea cada vez**: la cierra y sigue con la siguiente. Lo importante queda escrito en la base, no en la memoria de una conversación, así que una sesión puede resumirse o relevarse sin perder nada.
 - **La IA no hace nada irreversible sin ti.** Prepara el correo, el trámite o el pago, se para y te avisa.
 - **Tus datos personales se protegen** antes de llegar a la IA: los documentos se pasan por un anonimizador local que cambia DNI, IBAN, nombres, teléfonos o direcciones por marcadores como `[DNI-1]` o `[A. B.]`.
 - **Todo queda en git**, el sistema de control de versiones: cada cambio se puede ver y deshacer.
@@ -24,7 +24,7 @@ Repositorio: https://github.com/rogerforner/blank-claude-obsidian-vault
 | área | una carpeta `<espacio>/<área>/` para un asunto, con su `AGENTS.md` (sus reglas) |
 | coordinador | la sesión de Claude Code que trabaja en un área; el **general** trabaja en la raíz y mantiene el sistema |
 | tarea | una cosa por hacer, con su estado y lo que hay que leer; vive en `tareas.db` |
-| relevo | cerrar la sesión al terminar una tarea y abrir otra limpia para la siguiente |
+| relevo | cerrar la sesión y abrir otra limpia en la misma carpeta, solo cuando el contexto se agota o lo pide el director |
 | puerta humana | algo que solo haces tú: enviar fuera, pagar, firmar o cualquier cosa sin vuelta atrás |
 | skill | una receta con instrucciones (y a veces un script) que Claude Code sigue para un trabajo concreto |
 | subagente | un ayudante que el coordinador lanza para una parte del trabajo (planificar, ejecutar, revisar) |
@@ -47,11 +47,11 @@ Repositorio: https://github.com/rogerforner/blank-claude-obsidian-vault
 
 ## Qué es el método y por qué
 
-**Una tarea por sesión.** Cada sesión de Claude Code empieza con una sola tarea (la que devuelve `tareas.mjs siguiente`), la hace, la cierra y se releva. Por qué: una conversación corta cuesta menos y se equivoca menos, y nada de una tarea se cuela en la siguiente.
+**Tareas seguidas en la sesión.** La sesión hace una tarea cada vez (la que devuelve `tareas.mjs siguiente`), la cierra y sigue en la misma sesión con la siguiente, releyéndola con `ver <id>` si el contexto se ha resumido. Por qué: el estado vive en `tareas.db` y en git, no en la conversación, así que relevar por tarea solo añade arranques sin ganar nada.
 
 **Una base de datos en lugar de notas sueltas.** Tareas, notas, decisiones y hechos viven en `tareas.db` (SQLite), guardada en git y con cambios legibles. No hay listas, diarios ni tableros en Markdown: crecen, se contradicen y obligan a leerlos enteros. La base se consulta por partes (`siguiente`, `ver`, `buscar`, `sql`) y cada campo tiene un máximo de caracteres, así que a la IA le llega poco texto.
 
-**Relevo.** Al cerrar una tarea, la skill `tarea-cerrar` guarda los cambios en git y lanza `sistema/relevo.mjs`, que abre una sesión nueva en la misma pestaña de Herdr y cierra la vieja. Sin Herdr, el relevo lo haces tú: cierras la sesión y abres otra en la misma carpeta.
+**Relevo.** Con el contexto agotado o si lo pide el director, `tarea-cerrar` con `--relevo` guarda los cambios en git y lanza `sistema/relevo.mjs`, que abre una sesión nueva en la misma pestaña de Herdr y cierra la vieja. Sin Herdr, el relevo lo haces tú: cierras la sesión y abres otra en la misma carpeta.
 
 **Un coordinador por área.** Cada área tiene su `AGENTS.md` corto, sus permisos y su carpeta, y su coordinador solo trabaja ahí. El coordinador general trabaja en la raíz: mantiene el sistema (`sistema/`, `.claude/`, el `AGENTS.md` común) y crea las áreas. Si un área necesita algo de otra, le deja una tarea (`--area <otra>`); no lo hace por ella.
 
@@ -126,7 +126,7 @@ En macOS, casi todo se instala con [Homebrew](https://brew.sh): `brew install no
 1. **La sesión arranca.** El hook de arranque (`sistema/arranque.mjs`) muestra la tarea que toca en esa carpeta y qué leer para hacerla. La sesión hace solo esa.
 2. **Trabaja.** Si no es trivial, usa la skill `tarea-planificar`: plan en `trabajo/<id>/plan.md` y hitos uno tras otro, cada uno con su comprobación, su nota en la tarea y su commit. Si lo que espera de ti se puede comprobar (un fichero, `git ls-remote`), lo comprueba y cierra sin preguntarte.
 3. **Si necesita algo de ti** (una decisión o una puerta humana), deja la tarea esperándote (`tareas.mjs cambiar <id> --estado espera_director --quien director`), te avisa y se para.
-4. **Cierra** con la skill `tarea-cerrar` (o `node .claude/skills/tarea-cerrar/cerrar.mjs <id> --resultado "…"`): comprueba el orden, cierra la tarea, borra `trabajo/<id>/`, guarda los cambios en git y, si queda otra tarea, lanza el relevo.
+4. **Cierra** con la skill `tarea-cerrar` (o `node .claude/skills/tarea-cerrar/cerrar.mjs <id> --resultado "…"`): comprueba el orden, cierra la tarea, borra `trabajo/<id>/`, guarda los cambios en git e imprime la siguiente tarea, que se hace en la misma sesión (con `--relevo`, lanza el relevo).
 
 Tú también puedes manejarlo todo desde un terminal, en la raíz o en la carpeta de un área (que se toma como área por defecto):
 ```
@@ -392,7 +392,7 @@ Por qué: un solo subagente de cambios con el modelo elegido por encargo evita m
 ### Vetos de facturación
 - **`/fast`**, vetado (`CLAUDE_CODE_DISABLE_FAST_MODE=1`).
 - **Créditos de uso** (pago por encima del plan), desactivados en los ajustes de la cuenta.
-- **ultracode**, solo si lo decide el director: ultracode orquesta subagentes con la herramienta `Workflow`, y por eso está denegada (otra vía es `"disableWorkflows": true`). `ScheduleWakeup` (bucles `/loop` que se reprograman solos) y `ReportFindings` también están denegadas: el trabajo lo marca una tarea por sesión.
+- **ultracode**, solo si lo decide el director: ultracode orquesta subagentes con la herramienta `Workflow`, y por eso está denegada (otra vía es `"disableWorkflows": true`). `ScheduleWakeup` (bucles `/loop` que se reprograman solos) y `ReportFindings` también están denegadas: el trabajo lo marca la lista de tareas.
 
 Por qué: ninguna sesión gasta por encima del plan sin que lo decida el director.
 
@@ -408,7 +408,7 @@ Repositorio local, sin remoto ni push; un commit por hito, por pathspec, nunca `
 Herdr es un multiplexor de terminal para agentes de IA: un programa que reúne varias sesiones en pestañas. El método usa un espacio de trabajo para el vault y una pestaña por coordinador: el general en la raíz y cada área en su carpeta. No es obligatorio; sin él, abres y cierras las sesiones a mano.
 ```
 cd ejemplo/area && claude --dangerously-skip-permissions   # abrir un coordinador a mano
-node sistema/relevo.mjs --lanzar                          # relevar la sesión de esta carpeta (lo hace tarea-cerrar)
+node sistema/relevo.mjs --lanzar                          # relevar la sesión de esta carpeta (lo hace tarea-cerrar --relevo)
 node sistema/relevo.mjs --nuevo-coordinador ejemplo/area  # el general: crea la pestaña de un área y arranca su sesión
 node sistema/relevo.mjs --reiniciar-coordinador ejemplo   # el general: reinicia la sesión de un área que no esté trabajando
 ```

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// cerrar.mjs (skill tarea-cerrar): orden.mjs --area, tareas.mjs cerrar, borra trabajo/<id>, commit por pathspec (area: su carpeta; general: trabajo/<id> y --ficheros) y tareas.db, siguiente y relevo.
+// cerrar.mjs (skill tarea-cerrar): orden.mjs --area, tareas.mjs cerrar, borra trabajo/<id>, commit por pathspec (area: su carpeta; general: trabajo/<id> y --ficheros) y tareas.db, siguiente y, solo con --relevo, relevo.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,14 +13,15 @@ const TAREAS = path.join(SISTEMA, 'tareas.mjs');
 const ORDEN = process.env.VG_ORDEN || path.join(SISTEMA, 'orden.mjs');
 const RELEVO = process.env.VG_RELEVO || path.join(SISTEMA, 'relevo.mjs');
 
-const AYUDA = `Uso: node "\${CLAUDE_SKILL_DIR}/cerrar.mjs" <id> --resultado "R" [--ficheros a,b] [--descartada] [--mensaje "M"] [--sin-relevo]
+const AYUDA = `Uso: node "\${CLAUDE_SKILL_DIR}/cerrar.mjs" <id> --resultado "R" [--ficheros a,b] [--descartada] [--mensaje "M"] [--relevo]
 Cierra la tarea <id> en orden: 1) node sistema/orden.mjs --area <area> (si falla, no cierra nada y sale 1);
 2) tareas.mjs cerrar <id> --resultado R; 3) git rm -r --cached y borrado de <area>/trabajo/<id>/;
 4) git add y git commit por pathspec: tareas.db, trabajo/<id> y --ficheros; un area anade su carpeta entera,
    el general solo lo que declare (nunca la raiz entera: otra sesion puede tener trabajo a medias).
    --ficheros: rutas separadas por comas o repetido, relativas a donde se ejecuta; se comprueban antes de cerrar.
    Al final avisa de lo que queda sin commitear fuera de las areas (general) o en el area;
-5) imprime tareas.mjs siguiente; 6) node sistema/relevo.mjs --lanzar desde la carpeta del area (salvo --sin-relevo).
+5) imprime tareas.mjs siguiente; 6) solo con --relevo (contexto agotado o lo pide el director): node sistema/relevo.mjs --lanzar desde la carpeta
+   del area. Sin --relevo, la sesion sigue con la siguiente (--sin-relevo se acepta y no hace nada).
 Mensaje por defecto: "<area> #<id>: <titulo>". --prueba [--rojo] | --ayuda`;
 
 function corre(script, args, cwd) {
@@ -30,7 +31,7 @@ function corre(script, args, cwd) {
 function sale(msg, code = 1) { console.log(msg); process.exit(code); }
 
 function cerrar(argv) {
-  const p = parsea(argv, ['descartada', 'sin-relevo']);
+  const p = parsea(argv, ['descartada', 'sin-relevo', 'relevo']);
   const id = Number(p._[0]);
   const res = val(p, 'resultado');
   if (!id || !res) sale('uso: cerrar.mjs <id> --resultado "R" (--ayuda)');
@@ -95,9 +96,9 @@ function cerrar(argv) {
   // 5) siguiente
   const sig = corre(TAREAS, ['siguiente'], dirArea).out;
   console.log(sig);
-  // 6) relevo: solo si queda tarea ejecutable (sin ella, informe corto y parar)
-  if (p.f['sin-relevo']) return console.log('relevo: no lanzado (--sin-relevo)');
+  // 6) sin relevo por defecto: la sesion sigue con la siguiente (D58). Relevo solo con --relevo y si queda tarea ejecutable.
   if (/^Sin tarea ejecutable/.test(sig)) return console.log('relevo: no lanzado (no queda tarea ejecutable: informe corto al director y para)');
+  if (!p.f.relevo) return console.log('sigue en esta sesion con la siguiente (relevo solo con --relevo)');
   if (!fs.existsSync(RELEVO)) sale('falta sistema/relevo.mjs: relevate a mano');
   const r = corre(RELEVO, ['--lanzar'], dirArea);
   console.log(r.out);
@@ -140,14 +141,15 @@ async function prueba(rojo) {
     ['orden.mjs falla: no cierra y sale 1', () => { const r = c(['1', '--resultado', 'x', '--sin-relevo'], mal); const v = t(['ver', '1'], uno).out;
       afirma(r.code === 1 && /orden\.mjs --area prueba\/uno falla/.test(r.out) && /pendiente/.test(v) && fs.existsSync(path.join(uno, 'trabajo', '1')), r.out + v); }],
     ['cierra, borra trabajo/1 y commitea solo su area y tareas.db', () => { const r = c(['1', '--resultado', 'hecho', '--sin-relevo'], ok);
+      afirma(/sigue en esta sesion/.test(r.out) && !/RELEVO LANZADO/.test(r.out), 'sin --relevo sigue en la sesion: ' + r.out);
       const files = git(['show', '--name-status', '--format=', 'HEAD'], d).out;
       afirma(r.code === 0 && /#1 hecha/.test(r.out) && !fs.existsSync(path.join(uno, 'trabajo')) && /D\s+prueba\/uno\/trabajo\/1\/plan\.md/.test(files) && /tareas\.db/.test(files) && !/prueba\/dos/.test(files), r.out + '\n' + files); }],
     ['mensaje por defecto y deja la siguiente', () => { afirma(/prueba\/uno #1: Primera/.test(git(['log', '-1', '--format=%s'], d).out), 'mensaje');
       afirma(/#2 .*Segunda/.test(t(['siguiente'], uno).out), 'siguiente'); }],
     ['la otra area sigue sin commitear', () => { afirma(/prueba\/dos\/AGENTS\.md/.test(git(['status', '--short'], d).out), git(['status', '--short'], d).out); }],
-    ['queda tarea: lanza el relevo; ultima tarea: no lo lanza', () => { t(['nueva', '--titulo', 'Tercera'], uno);
-      const r2 = c(['2', '--resultado', 'hecho'], ok); afirma(r2.code === 0 && /RELEVO LANZADO/.test(r2.out), r2.out);
-      const r3 = c(['3', '--resultado', 'hecho'], ok); afirma(r3.code === 0 && !/RELEVO LANZADO/.test(r3.out) && /relevo: no lanzado \(no queda tarea/.test(r3.out), r3.out); }],
+    ['sin --relevo sigue en la sesion; con --relevo lo lanza; ultima tarea: no lo lanza', () => { t(['nueva', '--titulo', 'Tercera'], uno);
+      const r2 = c(['2', '--resultado', 'hecho', '--relevo'], ok); afirma(r2.code === 0 && /RELEVO LANZADO/.test(r2.out), r2.out);
+      const r3 = c(['3', '--resultado', 'hecho', '--relevo'], ok); afirma(r3.code === 0 && !/RELEVO LANZADO/.test(r3.out) && /relevo: no lanzado \(no queda tarea/.test(r3.out), r3.out); }],
     ['tarea ya cerrada: sale 1', () => { const r = c(['1', '--resultado', 'otra', '--sin-relevo'], ok); afirma(r.code === 1 && /ya esta cerrada/.test(r.out), r.out); }],
     // general con dos sesiones: la A cierra la #4 (trabajo/4 en git y sistema/a.mjs suyo); la B tiene AGENTS.md y sistema/b.mjs a medias
     ['general: --ficheros inexistente sale 1 sin cerrar', () => { prepGeneral();
