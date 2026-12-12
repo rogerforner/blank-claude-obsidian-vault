@@ -58,6 +58,19 @@ function herdrAsync(args, { timeout = 30000 } = {}) {
   });
 }
 
+// Prompt de arranque: Herdr escribe el texto y Enter, pero si Claude aun no aceptaba Enter el texto se queda en la caja sin enviar
+// Se espera a ver la sesion trabajando; si se atasca, se pulsa Enter y se comprueba.
+async function enviarPrompt(nombre, prompt) {
+  try { await herdrAsync(['agent', 'prompt', nombre, prompt, '--wait', '--until', 'working', '--timeout', '20000'], { timeout: 30000 }); return; }
+  catch (e) { if (!/agent_prompt_stalled|timeout/i.test(e.message)) throw e; }
+  for (let i = 0; i < 3; i++) {
+    try { herdrSync(['agent', 'send-keys', nombre, 'enter']); } catch { /* se comprueba abajo */ }
+    await dormir(3000);
+    try { if (['working', 'blocked', 'done'].includes(herdrSync(['agent', 'get', nombre]).result.agent.agent_status)) return; } catch { /* reintenta */ }
+  }
+  throw new Error('el prompt quedo sin enviar (se pulso Enter 3 veces): mira la sesion ' + nombre);
+}
+
 // ---------- prompt, nombres y ambito ----------
 
 export function promptArranque(area, ruta) {
@@ -166,7 +179,7 @@ async function lanzar(args) {
     const t = herdrSync(['pane', 'get', paneB]).result.pane.tab_id;
     if (t !== A.tab_id) throw new Error('esta en la pestana ' + t + ', no en ' + A.tab_id);
   } catch (e) { deshacer(8, 'la sesion nueva no esta donde debia: ' + e.message); }
-  try { herdrSync(['agent', 'prompt', nombre, prompt]); }
+  try { await enviarPrompt(nombre, prompt); }
   catch (e) { deshacer(8, 'la sesion nueva no recibio el prompt: ' + e.message); }
   console.log('RELEVO LANZADO ' + nombre + ' (' + paneB + '): ' + prompt);
   try { herdrSync(['pane', 'close', paneA]); }
@@ -210,7 +223,7 @@ async function reiniciar(args) {
   if (err) throw new Salida(6, 'la sesion nueva no arranco (' + err + '): el panel ' + panel + ' queda en la shell; arrancala con: herdr agent start ' + nombre + ' --kind claude --pane ' + panel + ' -- --dangerously-skip-permissions');
   // --encargo: el primer mensaje es ese encargo (con el rol delante) en vez de "Ejecuta: tareas.mjs siguiente"
   const prompt = encargo ? 'Eres el coordinador de ' + fila.area + '. ' + encargo : promptArranque(fila.area, fila.ruta);
-  try { herdrSync(['agent', 'prompt', nombre, prompt]); }
+  try { await enviarPrompt(nombre, prompt); }
   catch { throw new Salida(8, 'la sesion nueva arranco pero no recibio el prompt: herdr agent prompt ' + nombre + ' "' + prompt.slice(0, 80) + '"'); }
   console.log('COORDINADOR REINICIADO ' + nombre + ' (' + panel + ')');
 }
@@ -244,7 +257,7 @@ async function nuevo(args) {
   const err = await arrancar(nombre, pane, tArranque, true);
   if (err) throw new Salida(6, 'la sesion no arranco (' + err + '): la pestana ' + nombre + ' queda en la shell; arrancala con: herdr agent start ' + nombre + ' --kind claude --pane ' + pane + ' -- --dangerously-skip-permissions');
   const prompt = promptArranque(fila.area, fila.ruta);
-  try { herdrSync(['agent', 'prompt', nombre, prompt]); }
+  try { await enviarPrompt(nombre, prompt); }
   catch { throw new Salida(8, 'la sesion arranco pero no recibio el prompt: herdr agent prompt ' + nombre + ' "' + prompt + '"'); }
   console.log('COORDINADOR NUEVO ' + nombre + ' (' + pane + ', ' + fila.ruta + ')');
 }
@@ -273,7 +286,9 @@ switch (k) {
   case 'pane split': { const id = nuevo(P[a[2]].tab_id, a[a.indexOf('--cwd') + 1]); sale({ pane: { pane_id: id } }); }
   case 'tab create': { const t = 'w1:t' + (++s.n); s.tabs.push({ tab_id: t, label: a[a.indexOf('--label') + 1] }); const id = nuevo(t, a[a.indexOf('--cwd') + 1]); sale({ tab: { tab_id: t }, root_pane: { pane_id: id } }); }
   case 'agent start': { const p = P[a[a.indexOf('--pane') + 1]]; if (p.claude) falla('el panel no esta en la shell'); if (Object.values(P).some((x) => x.name === a[2] && x !== p)) falla('nombre ocupado'); p.claude = true; p.name = a[2]; p.status = 'idle'; sale({}); }
-  case 'agent prompt': { const p = porNombre(a[2]); if (!p) falla('agent_not_found'); s.prompts.push(a[2] + ': ' + a[3]); if (a[3] === '/exit') { p.claude = false; p.name = null; } sale({}); }
+  case 'agent prompt': { const p = porNombre(a[2]); if (!p) falla('agent_not_found'); s.prompts.push(a[2] + ': ' + a[3]); if (a[3] === '/exit') { p.claude = false; p.name = null; sale({}); }
+    if (s.atasco) { s.atasco = false; falla('agent_prompt_stalled'); } p.status = 'working'; sale({}); }
+  case 'agent send-keys': { const p = porNombre(a[2]); if (!p) falla('agent_not_found'); p.status = 'working'; sale({}); }
   case 'agent rename': { P[a[2]].name = a[3]; sale({}); }
   case 'pane close': { delete P[a[2]]; sale({}); }
   default: falla('simulado: no conozco ' + a.join(' '));
@@ -324,6 +339,8 @@ async function prueba(rojo) {
         fs.writeFileSync(path.join(d, 'raiz.md'), 'r\n'); S(); const r3 = run(['--lanzar'], d, 'w1:p0');
         fs.rmSync(path.join(d, 'prueba/dos/z.md')); fs.rmSync(path.join(d, 'raiz.md'));
         afirma(r1.code === 0 && r2.code === 0 && r3.code === 10, 'codes ' + [r1.code, r2.code, r3.code].join(',') + ' ' + r3.out); }],
+      ['prompt atascado en la caja: pulsa Enter y el relevo sigue', () => { S({ atasco: true }); const r = run(['--lanzar'], uno); const s = L();
+        afirma(r.code === 0 && s.llamadas.some((x) => /^agent send-keys uno enter$/.test(x)) && !s.panes['w1:p1'], 'code ' + r.code + ' ' + r.out); }],
       ['--lanzar del general manda el prompt del general', () => { S(); const r = run(['--lanzar'], d, 'w1:p0'); afirma(r.code === 0 && L().prompts[0] === 'general: Eres el coordinador general. Ejecuta: node sistema/tareas.mjs siguiente', r.out); }],
       ['cwd que no es la carpeta exacta de un area: 4', () => { S({}); const s = JSON.parse(fs.readFileSync(estado, 'utf8')); s.panes['w1:p1'].cwd = path.join(uno, 'docs'); fs.writeFileSync(estado, JSON.stringify(s)); const r = run(['--lanzar'], uno); afirma(r.code === 4 && /no es la raiz/.test(r.out), 'code ' + r.code + ' ' + r.out); }],
       ['la nueva no arranca: 6, panel nuevo cerrado, la vieja sigue y recupera el nombre', () => {
