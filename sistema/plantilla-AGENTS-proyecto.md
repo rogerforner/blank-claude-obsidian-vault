@@ -17,5 +17,13 @@
 - Datos personales reales no entran aquí: si aparece uno, para y avisa; ese trabajo vuelve al vault, con su filtro.
 - Ni claves de API ni secretos en el repositorio: `.env` fuera de git.
 
+## Criptografía (si el proyecto cifra, firma o usa TLS)
+- TLS 1.3 sin fijar curvas (o con X25519MLKEM768 el primero). Node.js ≥ 24.7 con OpenSSL ≥ 3.5; el CI lo comprueba.
+- Cifrar para un destinatario: híbrido ML-KEM-768 + X25519 con HKDF-SHA-256 (ML-KEM-1024 si debe durar más de 15 años); nunca uno solo.
+- Simétrico: AES-256-GCM o ChaCha20-Poly1305 con nonce único de 96 bits; contraseñas con Argon2id; hash SHA-256 o superior.
+- Firmas: Ed25519 para lo de vida corta; si se verifica después de 2030, Ed25519 + ML-DSA-65 o SLH-DSA. Sin FN-DSA ni HQC hasta su FIPS.
+- Toda primitiva en un único módulo `crypto/`; lo cifrado lleva cabecera `{v, alg, kid}`. Solo `node:crypto` y WebCrypto, nada casero; secretos fuera del repositorio.
+- Certificados: los normales de Let's Encrypt; nada de «certificados postcuánticos» de pago.
+
 ## Dónde está cada cosa
 - <stack, carpetas y comandos: instalar, arrancar, probar, construir>.

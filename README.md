@@ -173,7 +173,7 @@ node sistema/orden.mjs --todo                         # el orden de todo el vaul
 ```
 Sin Node también puedes abrir la base con `sqlite3 tareas.db` y consultarla con SQL normal (tablas `areas`, `tareas`, `eventos`, `decisiones`, `hechos`).
 
-Un proyecto de código (una web, una app) no va dentro del vault: la skill `proyecto-nuevo` lo prepara en su propia carpeta, con un perfil más ligero:
+Un proyecto de código (una web, una app) no va dentro del vault: la skill `proyecto-nuevo` lo prepara en su propia carpeta, con un perfil más ligero. Su `AGENTS.md` incluye una norma criptográfica para el código que cifre, firme o use TLS: algoritmos actuales, híbridos con los postcuánticos (ML-KEM, ML-DSA) y todo en un único módulo para poder cambiarlos.
 ```
 node .claude/skills/proyecto-nuevo/nuevo.mjs <carpeta> --nombre web --descripcion "…"
 ```
