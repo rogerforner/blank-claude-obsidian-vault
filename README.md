@@ -424,7 +424,6 @@ Hay un perfil por carpeta: el de la raíz (coordinador general) y uno en cada á
 | `disableClaudeAiConnectors` | `true` | Claude Code no carga los conectores de claude.ai (correo, calendario, documentos): ninguno entra sin decisión del director. Para usar uno, ponlo a `false` y deja prohibido lo que sea puerta humana |
 | `deniedMcpServers` | servidores vetados | bloquea servidores MCP concretos aunque estén configurados (los del segundo proveedor, entre otros) |
 | `crossSessionInbound` | `accept` | entrega a la sesión los mensajes de tus otras sesiones: es el canal por el que el general avisa a los coordinadores |
-| `isolatePeerMachines` | `true` | un mensaje a una sesión de otra máquina pide aprobación, también sin pedir permiso |
 
 ### Prohibiciones (`permissions.deny`)
 - **Secretos**: `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config/gh`, claves privadas, el llavero (`security find-*`, `dump-keychain`, `export`).
@@ -433,6 +432,7 @@ Hay un perfil por carpeta: el de la raíz (coordinador general) y uno en cada á
 - **Segundo proveedor de IA**: sus CLI y MCP (`agy`, `antigravity`, `nlm`, `notebooklm` y similares). Ver [Cuenta y proveedores](#cuenta-y-proveedores).
 - **Conectores**: enviar, reenviar, etiquetar o marcar correo y modificar calendario o SharePoint: son puertas humanas. Borrar (correo, eventos, etiquetas, ficheros de SharePoint) no se prohíbe: se hace cuando la tarea o tú lo pedís. No hay reglas de confirmación (`permissions.ask` vacío): trabajando sin pedir permiso, una pregunta a mitad de tarea la deja parada; lo que deba pararse va en las prohibiciones. Leer correo y preparar borradores está permitido; Drive, Calendar y las búsquedas de calendario y SharePoint, prohibidos: el método no los usa y solo ampliarían lo que llega a la sesión.
 - **Facturación**: `Workflow`, `ScheduleWakeup` y `ReportFindings` (ver [Vetos de facturación](#vetos-de-facturación)).
+- **Diálogos**: `AskUserQuestion`, `EnterPlanMode` y `ExitPlanMode`. Trabajando sin pedir permiso, ninguna sesión abre una pregunta que la deje parada esperándote: lo que necesita de ti lo deja en la tarea (estado «espera al director») y te avisa. Por lo mismo, `permissions.ask` está vacío y no se usa `isolatePeerMachines` (el método no habla con sesiones de otras máquinas).
 - **Datos personales**: el Archivo (`Read`/`Edit` y lectores de shell como `cat`, `pdftotext`, `grep` o `cp` sobre `Documents/Archivo`), el mapa y `config.json` de `~/.local/share/vg-ia/`.
 
 Las prohibiciones solo las aplica Claude Code: otra IA en el mismo vault no las ve. Lo que deba pararse y no tenga prohibición lo para la propia IA (reglas del `AGENTS.md`).
