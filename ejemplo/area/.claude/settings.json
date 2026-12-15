@@ -127,13 +127,7 @@
       "Bash(xxd *Documents/Archivo*)",
       "Edit(//**/sistema/**)"
     ],
-    "ask": [
-      "mcp__claude_ai_Gmail__delete_label",
-      "mcp__claude_ai_Microsoft_365__outlook_batch_delete_messages",
-      "mcp__claude_ai_Microsoft_365__outlook_delete_event",
-      "mcp__claude_ai_Microsoft_365__outlook_delete_label",
-      "mcp__claude_ai_Microsoft_365__sharepoint_delete_item"
-    ]
+    "ask": []
   },
   "hooks": {
     "SessionStart": [
