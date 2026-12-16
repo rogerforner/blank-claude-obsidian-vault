@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# motor.py: deteccion de datos personales para sistema/anon.mjs (Presidio + spaCy es + ca + reconocedores propios de Espana).
+# motor.py: deteccion de datos personales para sistema/seudonimizar.mjs (Presidio + spaCy es + ca + reconocedores propios de Espana).
 # Entrada (stdin, JSON): {"texto": str, "personas": [str], "polizas": [regex], "conservar": [str]}
 # Salida (stdout, JSON): {"spans": [{"ini", "fin", "tipo", "valor", "poblacion"?}], "modelo": str}
 # Los desplazamientos van en unidades UTF-16 (los de las cadenas de JavaScript). Solo detecta: no guarda nada.
@@ -25,7 +25,7 @@ FLAGS = re.UNICODE
 
 
 def dni_normal(s):
-    """DNI/NIE en forma canonica (DDDDDDDDL o XDDDDDDDL) o None. Misma especificacion que dniNormal() de anon/comun.mjs."""
+    """DNI/NIE en forma canonica (DDDDDDDDL o XDDDDDDDL) o None. Misma especificacion que dniNormal() de seudonimo/comun.mjs."""
     s = unicodedata.normalize("NFKC", s).strip()
     if re.match(r"\d{2}[.\-/]\d{2}[.\-/]\d{4}\b", s):  # fecha dd.mm.aaaa seguida de letra
         return None
@@ -566,7 +566,7 @@ def detecta(texto, cfg, analizador, nlp_ca=None):
 
 def carga():
     """Carga una vez los modelos y los reconocedores fijos. Devuelve (analizador_base, nlp, nlp_ca, modelo)."""
-    modelo = os.environ.get("VG_ANON_MODELO", "es_core_news_lg")
+    modelo = os.environ.get("VG_SEUDO_MODELO", "es_core_news_lg")
     import spacy.util
     if not spacy.util.is_package(modelo) and spacy.util.is_package("es_core_news_md"):
         modelo = "es_core_news_md"
@@ -576,9 +576,9 @@ def carga():
         "ner_model_configuration": {"model_to_presidio_entity_mapping": {"PER": "PERSON"}, "labels_to_ignore": ["LOC", "ORG", "MISC"]},
     })
     nlp = prov.create_engine()
-    # modelo catalan: VG_ANON_MODELO_CA (ninguno = sin catalan), respaldo ca_core_news_md; sin ninguno, solo espanol.
+    # modelo catalan: VG_SEUDO_MODELO_CA (ninguno = sin catalan), respaldo ca_core_news_md; sin ninguno, solo espanol.
     # Solo tok2vec y ner: el resto de la cadena no hace falta para las entidades.
-    modelo_ca = os.environ.get("VG_ANON_MODELO_CA", "ca_core_news_lg")
+    modelo_ca = os.environ.get("VG_SEUDO_MODELO_CA", "ca_core_news_lg")
     if modelo_ca != "ninguno" and not spacy.util.is_package(modelo_ca) and spacy.util.is_package("ca_core_news_md"):
         modelo_ca = "ca_core_news_md"
     nlp_ca = None

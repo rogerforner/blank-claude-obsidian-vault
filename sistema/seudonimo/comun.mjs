@@ -1,5 +1,5 @@
-// anon/comun.mjs: lo comun de anon.mjs y desanon.mjs: rutas locales (fuera del vault), mapa codigo<->real y documentos sinteticos de prueba.
-// El mapa vive en ~/.local/share/vg-ia/mapa.db (directorio 700, fichero 600). VG_MAPA, VG_ANON_CONFIG y VG_ANON_PY solo para pruebas.
+// seudonimo/comun.mjs: lo comun de seudonimizar.mjs y reidentificar.mjs: rutas locales (fuera del vault), mapa codigo<->real y documentos sinteticos de prueba.
+// El mapa vive en ~/.local/share/vg-ia/mapa.db (directorio 700, fichero 600). VG_MAPA, VG_SEUDO_CONFIG y VG_SEUDO_PY solo para pruebas.
 // Los originales viven en el Archivo (fuera del vault): su raiz, clave "archivo" de config.json, por defecto ~/Documents/Archivo.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -8,8 +8,8 @@ import { DatabaseSync } from 'node:sqlite';
 
 export const DIR_LOCAL = path.join(os.homedir(), '.local', 'share', 'vg-ia');
 export const RUTA_MAPA = process.env.VG_MAPA ? path.resolve(process.env.VG_MAPA) : path.join(DIR_LOCAL, 'mapa.db');
-export const RUTA_CONFIG = process.env.VG_ANON_CONFIG ? path.resolve(process.env.VG_ANON_CONFIG) : path.join(DIR_LOCAL, 'config.json');
-export const PYTHON = process.env.VG_ANON_PY || path.join(DIR_LOCAL, 'venv', 'bin', 'python');
+export const RUTA_CONFIG = process.env.VG_SEUDO_CONFIG ? path.resolve(process.env.VG_SEUDO_CONFIG) : path.join(DIR_LOCAL, 'config.json');
+export const PYTHON = process.env.VG_SEUDO_PY || path.join(DIR_LOCAL, 'venv', 'bin', 'python');
 export const TIPOS = ['PER', 'DNI', 'CIP', 'NSS', 'PAS', 'IBAN', 'TARJ', 'POL', 'TEL', 'EMAIL', 'DIR'];
 
 export const ESQUEMA_MAPA = `
@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS codigos(
 `;
 
 export function abrirMapa({ crear = false } = {}) {
-  if (!crear && !fs.existsSync(RUTA_MAPA)) throw new Error('no hay mapa en ' + RUTA_MAPA + ' (se crea con la primera anonimizacion)');
+  if (!crear && !fs.existsSync(RUTA_MAPA)) throw new Error('no hay mapa en ' + RUTA_MAPA + ' (se crea con la primera seudonimizacion)');
   const dir = path.dirname(RUTA_MAPA);
   const viejo = process.umask(0o077);
   try {
@@ -56,14 +56,14 @@ export function dentroDe(hijo, padre) {
   return rel === '' || (!rel.startsWith('..' + path.sep) && rel !== '..' && !path.isAbsolute(rel));
 }
 
-// ---------- codigos (los usan anon.mjs y privacidad/filtro.mjs: el mismo dato da siempre el mismo codigo) ----------
+// ---------- codigos (los usan seudonimizar.mjs y privacidad/filtro.mjs: el mismo dato da siempre el mismo codigo) ----------
 const PARTICULAS = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'i', 'da', 'das', 'do', 'dos', 'van', 'von', 'di', 'le', 'el', 'dels']);
 export const sinAcentos = (s) => s.normalize('NFKD').replace(/[̀-ͯ]/g, '');
 const normal = (s) => sinAcentos(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 // DNI/NIE en forma canonica (DDDDDDDDL o XDDDDDDDL) o null. Separadores [\s.-] fuera; prefijo X/Y/Z opcional y letra final (solo en
 // mayuscula si habia separadores entre las cifras); en el cuerpo O/o -> 0 e I/l/| -> 1 (como mucho 2, y al menos 6 cifras de verdad);
 // ceros de la izquierda fuera mientras sobren de 8 (7 con prefijo) y relleno a 8 (7): valen 7 cifras (6 con prefijo). Letra mod 23.
-// Misma especificacion que dni_normal() de anon/motor.py.
+// Misma especificacion que dni_normal() de seudonimo/motor.py.
 const LETRAS_DNI = 'TRWAGMYFPDXBNJZSQVHLCKE';
 export function dniNormal(s) {
   const t = String(s).normalize('NFKC').trim();
@@ -114,7 +114,7 @@ export function codigoPara(db, tipo, real, poblacion) {
   return { codigo, nueva: 1 };
 }
 
-// Marcas que parecen codigos (para desanon y para el informe). Cualquier [..] corto: se busca tal cual en el mapa.
+// Marcas que parecen codigos (para reidentificar y para el informe). Cualquier [..] corto: se busca tal cual en el mapa.
 export const RE_MARCA = /\[[^\[\]\n]{2,80}\]/g;
 export const RE_CODIGO_TIPO = /^\[(?:DNI|CIP|NSS|PAS|IBAN|TARJ|POL|TEL|EMAIL|DIR)-\d+/;
 

@@ -1,23 +1,23 @@
 #!/usr/bin/env node
-// anon.mjs: anonimizacion reversible (seudonimizacion) de un original para que la IA trabaje sin datos que permitan suplantar
-// al director. Convierte el original a texto, sistema/anon/motor.py (Presidio + spaCy) detecta y aqui se sustituye por codigos
+// seudonimizar.mjs: seudonimizacion reversible (seudonimizacion) de un original para que la IA trabaje sin datos que permitan suplantar
+// al director. Convierte el original a texto, sistema/seudonimo/motor.py (Presidio + spaCy) detecta y aqui se sustituye por codigos
 // estables guardados en el mapa local (fuera del vault). Al final, barrido de residuos: si queda alguno, no escribe nada y sale 1.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parsea, val, Uso, bateria, afirma, tmp, limpiaTmp, ejecuta, abrirDb, areaDeCwd, hoy, RAIZ, RUTA_DB } from './lib.mjs';
-import { abrirMapa, leeConfig, raizArchivo, dentroDe, codigoPara, PYTHON, RUTA_MAPA, TIPOS, dni, dniMalo, nie, ibanES, tarjeta, nss, pdfSintetico, casosDni, dniNormal } from './anon/comun.mjs';
+import { abrirMapa, leeConfig, raizArchivo, dentroDe, codigoPara, PYTHON, RUTA_MAPA, TIPOS, dni, dniMalo, nie, ibanES, tarjeta, nss, pdfSintetico, casosDni, dniNormal } from './seudonimo/comun.mjs';
 
 const AQUI = fileURLToPath(import.meta.url);
-const MOTOR = path.join(path.dirname(AQUI), 'anon', 'motor.py');
+const MOTOR = path.join(path.dirname(AQUI), 'seudonimo', 'motor.py');
 const PDFTOTEXT = ['/opt/homebrew/bin/pdftotext', '/usr/local/bin/pdftotext', 'pdftotext'];
 
-const AYUDA = 'Uso: node sistema/anon.mjs --archivo <ruta en el Archivo> [--area <area>] [--salida <ruta.md>] [--poliza <regex>]...\n'
-  + '       node sistema/anon.mjs <original> [--salida <ruta.md>] [--poliza <regex>]...\n'
+const AYUDA = 'Uso: node sistema/seudonimizar.mjs --archivo <ruta en el Archivo> [--area <area>] [--salida <ruta.md>] [--poliza <regex>]...\n'
+  + '       node sistema/seudonimizar.mjs <original> [--salida <ruta.md>] [--poliza <regex>]...\n'
   + '  --archivo R  original del Archivo (fuera del vault), con R relativa a su raiz: "01 Hogar/Suministros/factura.pdf".\n'
   + '               Si iCloud lo tiene desalojado, lo descarga antes (brctl download) y espera. Escribe la copia en\n'
-  + '               <area>/anon/<nombre>.md con frontmatter "origen: Archivo/R" y la fecha. Un <original> que cae dentro\n'
+  + '               <area>/seudo/<nombre>.md con frontmatter "origen: Archivo/R" y la fecha. Un <original> que cae dentro\n'
   + '               del Archivo se trata igual. La raiz del Archivo: clave "archivo" de config.json (por defecto ~/Documents/Archivo).\n'
   + '  --area A     area de destino (ejemplo/area, general...); por defecto, la del directorio de trabajo\n'
   + '  Convierte el original (pdf, txt, md, csv, tsv, json, eml, docx, doc, rtf, odt, html, xls, xlsx) a texto y sustituye lo que permite suplantar:\n'
@@ -28,13 +28,13 @@ const AYUDA = 'Uso: node sistema/anon.mjs --archivo <ruta en el Archivo> [--area
   + '    direccion postal (tambien en mayusculas, abreviada, s/n, punto kilometrico y rural: partida, poligono y parcela) -> [DIR-n Poblacion].\n'
   + '    "~2" detras de un codigo: el mismo dato escrito de otra forma (mayusculas, espacios), para que la vuelta sea exacta.\n'
   + '  No toca importes, fechas, datos medicos, consumos ni nombres de empresas. El mismo dato da siempre el mismo codigo.\n'
-  + '  --salida F    escribe el texto anonimizado en F e imprime el informe; sin --salida (y sin --archivo), texto por stdout e informe por stderr\n'
+  + '  --salida F    escribe el texto seudonimizado en F e imprime el informe; sin --salida (y sin --archivo), texto por stdout e informe por stderr\n'
   + '  --poliza R    patron extra de poliza o contrato (regex de Python; con un grupo, solo se sustituye el grupo)\n'
   + '  Configuracion local opcional (fuera del vault): ~/.local/share/vg-ia/config.json\n'
   + '    {"archivo": "~/Documents/Archivo", "polizas": [regex...], "personas": ["Nombre Apellido"...], "conservar": ["palabra..."]}\n'
-  + '  Mapa codigo<->real: ~/.local/share/vg-ia/mapa.db (600). La IA no lo lee; para volver: node sistema/desanon.mjs.\n'
+  + '  Mapa codigo<->real: ~/.local/share/vg-ia/mapa.db (600). La IA no lo lee; para volver: node sistema/reidentificar.mjs.\n'
   + '  Informe: sustituciones por tipo y barrido de residuos (DNI/NIE tambien sin cero o partidos, con letra valida; IBAN, tarjeta, telefono, correo). Con residuos sale 1 sin escribir.\n'
-  + '  Entorno: venv de Python en ~/.local/share/vg-ia/venv (instalacion en README.md, "Anonimizar"), pdftotext para PDF y openpyxl/xlrd para Excel.\n'
+  + '  Entorno: venv de Python en ~/.local/share/vg-ia/venv (instalacion en README.md, "Seudonimizar"), pdftotext para PDF y openpyxl/xlrd para Excel.\n'
   + '  --prueba [--rojo] | --ayuda.  Salida: 0 bien; 1 residuos o fallo; 2 error de uso.';
 
 // ---------- del original a texto ----------
@@ -184,18 +184,18 @@ export function barrido(texto) {
   return out;
 }
 
-// ---------- anonimizar ----------
-export function anonimizar(texto, { polizas = [] } = {}) {
+// ---------- seudonimizar ----------
+export function seudonimizar(texto, { polizas = [] } = {}) {
   const cfg = leeConfig();
   const db = abrirMapa({ crear: true });
   try {
     const conocidas = db.prepare("SELECT DISTINCT c.real FROM codigos c JOIN identidades i ON i.id = c.identidad WHERE i.tipo = 'PER'").all()
       .map((r) => r.real).filter((x) => x.trim().split(/\s+/).length >= 2);
     const r = spawnSync(PYTHON, ['-I', MOTOR], { input: JSON.stringify({ texto, personas: [...cfg.personas, ...conocidas], polizas: [...cfg.polizas, ...polizas], conservar: cfg.conservar }), encoding: 'utf8', maxBuffer: 1 << 28 });
-    if (r.error) throw new Error('no se puede lanzar el motor de Python (' + PYTHON + '): instala el entorno (README.md, "Anonimizar")');
+    if (r.error) throw new Error('no se puede lanzar el motor de Python (' + PYTHON + '): instala el entorno (README.md, "Seudonimizar")');
     if (r.status !== 0) throw new Error('el motor ha fallado (exit ' + r.status + '): ' + String(r.stderr).trim().split('\n').slice(-1)[0]);
     const { spans, modelo } = JSON.parse(r.stdout);
-    if (!String(modelo).includes('ca_core_news')) console.error('aviso: sin modelo catalán: los nombres en catalán pueden escaparse (instálalo: README.md, "Anonimizar")');
+    if (!String(modelo).includes('ca_core_news')) console.error('aviso: sin modelo catalán: los nombres en catalán pueden escaparse (instálalo: README.md, "Seudonimizar")');
     const recuento = Object.fromEntries(TIPOS.map((t) => [t, 0]));
     let salida = '', pos = 0, nuevas = 0;
     db.exec('BEGIN IMMEDIATE');
@@ -218,7 +218,7 @@ export function anonimizar(texto, { polizas = [] } = {}) {
 function informe(res) {
   const total = Object.values(res.recuento).reduce((a, b) => a + b, 0);
   const tipos = Object.entries(res.recuento).filter(([, n]) => n).map(([t, n]) => t + ' ' + n).join(', ');
-  return 'anonimizado: ' + total + ' sustituciones' + (tipos ? ' (' + tipos + ')' : '') + '; ' + res.nuevas + ' codigos nuevos en el mapa; residuos: ' + res.residuos.length;
+  return 'seudonimizado: ' + total + ' sustituciones' + (tipos ? ' (' + tipos + ')' : '') + '; ' + res.nuevas + ' codigos nuevos en el mapa; residuos: ' + res.residuos.length;
 }
 
 // ---------- originales del Archivo e iCloud ----------
@@ -274,7 +274,7 @@ function ejecutar(argv) {
   const p = parsea(argv, []);
   const delArchivo = val(p, 'archivo');
   let original = p._[0];
-  if (delArchivo ? p._.length : (!original || p._.length > 1)) throw new Uso('uso: node sistema/anon.mjs --archivo <ruta en el Archivo> [--area <area>] | <original> [--salida <ruta.md>] (--ayuda)');
+  if (delArchivo ? p._.length : (!original || p._.length > 1)) throw new Uso('uso: node sistema/seudonimizar.mjs --archivo <ruta en el Archivo> [--area <area>] | <original> [--salida <ruta.md>] (--ayuda)');
   const raiz = raizArchivo();
   let rel = null;
   if (delArchivo) rel = relativaAlArchivo(raiz, delArchivo);
@@ -289,20 +289,20 @@ function ejecutar(argv) {
   let destino = val(p, 'salida');
   if (rel && !destino) {
     const a = areaDestino(val(p, 'area'));
-    destino = path.join(RAIZ, a.ruta, 'anon', path.basename(rel, path.extname(rel)) + '.md');
+    destino = path.join(RAIZ, a.ruta, 'seudo', path.basename(rel, path.extname(rel)) + '.md');
   }
   if (destino && fs.existsSync(destino) && fs.realpathSync(destino) === fs.realpathSync(original)) throw new Uso('--salida no puede ser el original');
-  if (destino && dentroDe(destino, raiz) && fs.existsSync(raiz)) throw new Uso('la copia anonimizada no va dentro del Archivo');
+  if (destino && dentroDe(destino, raiz) && fs.existsSync(raiz)) throw new Uso('la copia seudonimizada no va dentro del Archivo');
   const cabecera = rel ? '---\norigen: ' + yamlValor('Archivo/' + rel) + '\nfecha: ' + hoy() + '\n---\n\n' : '';
   if (rel && fs.existsSync(destino)) {
     const previo = origenDe(fs.readFileSync(destino, 'utf8'));
     if (previo !== yamlValor('Archivo/' + rel)) throw new Uso('ya hay ' + path.relative(process.cwd(), destino) + ' de otro original (' + (previo || 'sin origen') + '): usa --salida <otra ruta>');
   }
   if (barrido(cabecera).length) throw new Uso('la ruta del original tiene datos que no pueden ir al vault (' + barrido(cabecera).map((r) => r.tipo).join(', ') + '): renombra el original en el Archivo');
-  const res = anonimizar(aTexto(original), { polizas: p.f.poliza || [] });
+  const res = seudonimizar(aTexto(original), { polizas: p.f.poliza || [] });
   if (res.residuos.length) {
     const lista = res.residuos.map((r) => r.tipo + ' en la linea ' + r.linea).join('; ');
-    console.error('error: ' + res.residuos.length + ' residuos sin anonimizar, no se ha escrito nada: ' + lista);
+    console.error('error: ' + res.residuos.length + ' residuos sin seudonimizar, no se ha escrito nada: ' + lista);
     console.error(informe(res));
     process.exitCode = 1;
     return;
@@ -377,9 +377,9 @@ export function sinteticosCa() {
 
 async function prueba(rojo) {
   const d = tmp();
-  const env = { VG_MAPA: path.join(d, 'local', 'mapa.db'), VG_ANON_CONFIG: path.join(d, 'config.json'), VG_RAIZ: path.join(d, 'vault'), VG_DB: path.join(d, 'vault', 'tareas.db') };
+  const env = { VG_MAPA: path.join(d, 'local', 'mapa.db'), VG_SEUDO_CONFIG: path.join(d, 'config.json'), VG_RAIZ: path.join(d, 'vault'), VG_DB: path.join(d, 'vault', 'tareas.db') };
   const ARCH = path.join(d, 'Archivo');
-  fs.writeFileSync(env.VG_ANON_CONFIG, JSON.stringify({ polizas: ['QX-\\d{6}'], archivo: ARCH }));
+  fs.writeFileSync(env.VG_SEUDO_CONFIG, JSON.stringify({ polizas: ['QX-\\d{6}'], archivo: ARCH }));
   // vault minimo con dos areas y un Archivo sintetico fuera de el
   for (const c of ['vault/prueba/uno', 'vault/prueba/dos', 'Archivo/00 Bandeja', 'Archivo/01 Hogar/Suministros', 'Archivo/02 Banco']) fs.mkdirSync(path.join(d, c), { recursive: true });
   const tareas = path.join(path.dirname(AQUI), 'tareas.mjs');
@@ -392,7 +392,7 @@ async function prueba(rojo) {
   const s = sinteticos();
   const w = (n, t) => { fs.writeFileSync(path.join(d, n), t); return path.join(d, n); };
   const a = (args) => ejecuta(AQUI, args, { cwd: d, env });
-  const des = (args) => ejecuta(path.join(path.dirname(AQUI), 'desanon.mjs'), args, { cwd: d, env });
+  const des = (args) => ejecuta(path.join(path.dirname(AQUI), 'reidentificar.mjs'), args, { cwd: d, env });
   const lee = (n) => fs.readFileSync(path.join(d, n), 'utf8');
   const fa = w('a.txt', s.a), fb = w('b.md', s.b), fc = w('c.txt', s.c);
   let ra, rb;
@@ -413,19 +413,19 @@ async function prueba(rojo) {
       const faltan = ['1.234,56 €', '15/03/2026', 'diabetes tipo 2', '350 kWh', 'Iberdrola Clientes S.A.U.', 'Seguros Ficticios S.A.', 'Contrato de suministro'].filter((x) => !o.includes(x));
       afirma(faltan.length === 0, 'falta ' + faltan.join(', '));
     }],
-    ['informe: recuento por tipo y residuos 0', () => afirma(/^anonimizado: 15 sustituciones \(PER 2, DNI 2, CIP 1, NSS 1, PAS 1, IBAN 1, TARJ 1, POL 3, TEL 1, EMAIL 1, DIR 1\); 15 codigos nuevos en el mapa; residuos: 0 -> a\.anon\.md$/m.test(ra.stdout), ra.out)],
+    ['informe: recuento por tipo y residuos 0', () => afirma(/^seudonimizado: 15 sustituciones \(PER 2, DNI 2, CIP 1, NSS 1, PAS 1, IBAN 1, TARJ 1, POL 3, TEL 1, EMAIL 1, DIR 1\); 15 codigos nuevos en el mapa; residuos: 0 -> a\.anon\.md$/m.test(ra.stdout), ra.out)],
     ['estable entre documentos (y ~2 para otra grafia, -2 si chocan iniciales)', () => {
       rb = a([fb, '--salida', 'b.anon.md']);
       const o = fs.existsSync(path.join(d, 'b.anon.md')) ? lee('b.anon.md') : '';
       const faltan = ['[A. Q. B.~2]', '(DNI [DNI-1])', '[IBAN-1~2 ···1332]', '[A. Q. B.-2]', '[DNI-3]', '[IBAN-2 ···' + s.iban2.slice(-4) + ']', 'Contacto: [EMAIL-1]'].filter((x) => !o.includes(x));
       afirma(rb.code === 0 && faltan.length === 0, 'faltan ' + faltan.join(' ') + ' | ' + rb.out + ' | ' + o);
     }],
-    ['ida y vuelta exacta con desanon (a la bandeja del Archivo)', () => {
+    ['ida y vuelta exacta con reidentificar (a la bandeja del Archivo)', () => {
       const r1 = des(['a.anon.md']), r2 = des(['b.anon.md']);
       const bandeja = (n) => fs.readFileSync(path.join(ARCH, '00 Bandeja', n), 'utf8');
       afirma(r1.code === 0 && r2.code === 0 && bandeja('a.anon.md') === s.a && bandeja('b.anon.md') === s.b, r1.out + r2.out);
     }],
-    ['desanon no saca datos por la salida', () => {
+    ['reidentificar no saca datos por la salida', () => {
       const r = des(['a.anon.md']);
       afirma(/^hecho: 15 codigos sustituidos/.test(r.stdout) && !reales.some((x) => r.out.includes(x)), r.out);
     }],
@@ -469,28 +469,28 @@ async function prueba(rojo) {
     ['--salida no pisa el original y errores de uso salen con 2', () => {
       afirma(a([fa, '--salida', fa]).code === 2 && a([]).code === 2 && a(['no-existe.txt']).code === 2 && lee('a.txt') === s.a, 'codigos');
     }],
-    ['--archivo: copia en <area>/anon/<nombre>.md con origen y fecha', () => {
+    ['--archivo: copia en <area>/seudo/<nombre>.md con origen y fecha', () => {
       enA('01 Hogar/Suministros/contrato luz.txt', s.a);
       const r = aEn(V('prueba/uno'), ['--archivo', '01 Hogar/Suministros/contrato luz.txt']);
-      const o = fs.existsSync(V('prueba/uno/anon/contrato luz.md')) ? leeV('prueba/uno/anon/contrato luz.md') : '';
+      const o = fs.existsSync(V('prueba/uno/seudo/contrato luz.md')) ? leeV('prueba/uno/seudo/contrato luz.md') : '';
       afirma(r.code === 0 && o.startsWith(cab('01 Hogar/Suministros/contrato luz.txt')) && o.includes('[DNI-1]') && !reales.some((x) => o.includes(x))
-        && /-> anon\/contrato luz\.md$/m.test(r.stdout), r.out + ' | ' + o.slice(0, 120));
+        && /-> seudo\/contrato luz\.md$/m.test(r.stdout), r.out + ' | ' + o.slice(0, 120));
     }],
     ['--area elige el area; una ruta absoluta dentro del Archivo cuenta como del Archivo', () => {
       const f = enA('02 Banco/extracto.txt', s.b);
       const r = aEn(env.VG_RAIZ, [f, '--area', 'prueba/dos']);
-      const o = fs.existsSync(V('prueba/dos/anon/extracto.md')) ? leeV('prueba/dos/anon/extracto.md') : '';
+      const o = fs.existsSync(V('prueba/dos/seudo/extracto.md')) ? leeV('prueba/dos/seudo/extracto.md') : '';
       afirma(r.code === 0 && o.startsWith(cab('02 Banco/extracto.txt')) && o.includes('[DNI-3]'), r.out);
     }],
     ['no pisa la copia de otro original con el mismo nombre (2); la del mismo original se rehace', () => {
       enA('02 Banco/contrato luz.txt', 'Otro contrato.\n');
-      const antes = leeV('prueba/uno/anon/contrato luz.md');
+      const antes = leeV('prueba/uno/seudo/contrato luz.md');
       const r = aEn(V('prueba/uno'), ['--archivo', '02 Banco/contrato luz.txt']);
       const r2 = aEn(V('prueba/uno'), ['--archivo', '01 Hogar/Suministros/contrato luz.txt']);
-      afirma(r.code === 2 && /de otro original/.test(r.out) && r2.code === 0 && leeV('prueba/uno/anon/contrato luz.md') === antes, r.out + r2.out);
+      afirma(r.code === 2 && /de otro original/.test(r.out) && r2.code === 0 && leeV('prueba/uno/seudo/contrato luz.md') === antes, r.out + r2.out);
     }],
-    ['la copia del Archivo vuelve exacta con desanon (cabecera incluida)', () => {
-      const r = ejecuta(path.join(path.dirname(AQUI), 'desanon.mjs'), ['anon/contrato luz.md'], { cwd: V('prueba/uno'), env });
+    ['la copia del Archivo vuelve exacta con reidentificar (cabecera incluida)', () => {
+      const r = ejecuta(path.join(path.dirname(AQUI), 'reidentificar.mjs'), ['seudo/contrato luz.md'], { cwd: V('prueba/uno'), env });
       const o = fs.readFileSync(path.join(ARCH, '00 Bandeja', 'contrato luz.md'), 'utf8');
       afirma(r.code === 0 && o === cab('01 Hogar/Suministros/contrato luz.txt') + s.a, r.out);
     }],
@@ -502,13 +502,13 @@ async function prueba(rojo) {
         + '( sleep 1; cp "$(dirname "$0")/icloud-fuente.txt" "$2"; rm -f "$(dirname "$2")/.$(basename "$2").icloud" ) >/dev/null 2>&1 &\n', { mode: 0o755 });
       const r = aEn(V('prueba/uno'), ['--archivo', '01 Hogar/desalojado.txt'], { VG_BRCTL: brctl });
       const log = fs.existsSync(path.join(d, 'brctl.log')) ? fs.readFileSync(path.join(d, 'brctl.log'), 'utf8') : '';
-      const o = fs.existsSync(V('prueba/uno/anon/desalojado.md')) ? leeV('prueba/uno/anon/desalojado.md') : '';
+      const o = fs.existsSync(V('prueba/uno/seudo/desalojado.md')) ? leeV('prueba/uno/seudo/desalojado.md') : '';
       afirma(r.code === 0 && /^download .*\/01 Hogar\/desalojado\.txt$/m.test(log) && o.includes('[DNI-3]'), r.out + ' | ' + log);
     }],
     ['iCloud: si no llega a descargarse, sale 1 sin escribir', () => {
       enA('01 Hogar/.nunca.txt.icloud', 'marcador');
       const r = aEn(V('prueba/uno'), ['--archivo', '01 Hogar/nunca.txt'], { VG_BRCTL: '/usr/bin/true', VG_ICLOUD_ESPERA_MS: '1200' });
-      afirma(r.code === 1 && /iCloud no ha descargado/.test(r.out) && !fs.existsSync(V('prueba/uno/anon/nunca.md')), r.out);
+      afirma(r.code === 1 && /iCloud no ha descargado/.test(r.out) && !fs.existsSync(V('prueba/uno/seudo/nunca.md')), r.out);
     }],
     ['un fichero normal no cuenta como desalojado', () => afirma(desalojado(fa) === null && desalojado(path.join(d, 'no-existe')) === null, 'desalojado')],
     ['fuera del Archivo, sin area, area desconocida o dato en el nombre: 2 y no escribe', () => {
@@ -516,7 +516,7 @@ async function prueba(rojo) {
       const c = [aEn(V('prueba/uno'), ['--archivo', '../fuera.txt']).code, aEn(d, ['--archivo', '01 Hogar/Suministros/contrato luz.txt']).code,
         aEn(env.VG_RAIZ, ['--archivo', '01 Hogar/Suministros/contrato luz.txt', '--area', 'prueba/nada']).code, aEn(d, [fa, '--area', 'prueba/uno']).code,
         aEn(V('prueba/uno'), ['--archivo', '01 Hogar/dni ' + s.dni1 + '.txt']).code];
-      afirma(c.every((x) => x === 2) && !fs.existsSync(V('anon')) && !fs.existsSync(V('prueba/uno/anon/dni ' + s.dni1 + '.md')), 'codigos ' + c.join(' '));
+      afirma(c.every((x) => x === 2) && !fs.existsSync(V('seudo')) && !fs.existsSync(V('prueba/uno/seudo/dni ' + s.dni1 + '.md')), 'codigos ' + c.join(' '));
     }],
     ['barrido: DNI/NIE sin cero, con ceros de mas, partidos y con O/l de OCR', () => {
       const { positivos, negativos } = casosDni();
@@ -639,7 +639,7 @@ async function prueba(rojo) {
       afirma(r.code === 0 && quedan.length === 0 && faltan.length === 0, 'quedan ' + quedan.join(' ') + ' | faltan ' + faltan.join(' ; ') + ' | ' + r.out);
     }],
   ];
-  await bateria('anon.mjs', casos, rojo);
+  await bateria('seudonimizar.mjs', casos, rojo);
   limpiaTmp(d);
 }
 

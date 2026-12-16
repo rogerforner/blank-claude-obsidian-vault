@@ -5,7 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { bateria, afirma, tmp, limpiaTmp } from '../lib.mjs';
-import { dni, nie, ibanES } from '../anon/comun.mjs';
+import { dni, nie, ibanES } from '../seudonimo/comun.mjs';
 import { prepara, filtrar, recorre } from './filtro.mjs';
 
 const AQUI = fileURLToPath(import.meta.url);
@@ -40,7 +40,7 @@ async function prueba(rojo) {
   const config = path.join(d, 'config.json');
   fs.writeFileSync(config, JSON.stringify({ polizas: ['QX-\\d{6}'] }));
   const run = (args, input, env = { VG_MAPA: mapa }) => {
-    const e = { ...process.env, VG_ANON_CONFIG: config, VG_MOD_PRUEBA: '1' };
+    const e = { ...process.env, VG_SEUDO_CONFIG: config, VG_MOD_PRUEBA: '1' };
     delete e.VG_MAPA;
     const r = spawnSync(process.execPath, [AQUI, ...args], { env: { ...e, ...env }, input, encoding: 'utf8' });
     return { code: r.status, stdout: r.stdout || '', err: r.stderr || '' };

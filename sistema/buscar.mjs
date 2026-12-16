@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// buscar.mjs: busqueda hibrida en docs/, scripts/ y anon/ de cada area y de la raiz: por palabras (FTS5) y por significado
+// buscar.mjs: busqueda hibrida en docs/, scripts/ y seudo/ de cada area y de la raiz: por palabras (FTS5) y por significado
 // (vectores de un modelo local), mezcladas por rango reciproco. Indice local gitignored (sistema/indice.local.db),
 // incremental por mtime y tamano. PDF con pdftotext; texto y markdown directos.
-// fuentes/ y privado/ NO se indexan: guardan originales con datos personales sin anonimizar, y el indice (y lo que devuelve
-// a un agente) no debe contenerlos. Lo que haga falta buscar de ellos va a anon/, ya anonimizado.
+// fuentes/ y privado/ NO se indexan: guardan originales con datos personales sin seudonimizar, y el indice (y lo que devuelve
+// a un agente) no debe contenerlos. Lo que haga falta buscar de ellos va a seudo/, ya seudonimizado.
 // Devuelve como mucho 8 resultados "ruta:linea  fragmento" (fragmento <= 240 caracteres), nunca ficheros enteros.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -16,7 +16,7 @@ import { RAIZ, RUTA_DB, areaDeCwd, parsea, val, Uso, bateria, afirma, tmp, limpi
 const AQUI = fileURLToPath(import.meta.url);
 const RUTA_INDICE = path.join(RAIZ, 'sistema', 'indice.local.db');
 const VERSION_INDICE = 2; // 2: sin fuentes/ ni privado/, con fragmentos y vectores
-const CARPETAS = ['docs', 'scripts', 'anon'];
+const CARPETAS = ['docs', 'scripts', 'seudo'];
 const EXCLUIDAS = new Set(['fuentes', 'privado']); // en cualquier nivel: nunca se recorren
 const MAX_RESULTADOS = 8;
 const MAX_FRAGMENTO = 240;
@@ -38,8 +38,8 @@ const MODELO = 'BAAI/bge-m3'; // multilingue, 1024 dimensiones, agrupacion CLS; 
 const LOTE_VECTORES = 1024;
 
 const AYUDA = 'Uso: node sistema/buscar.mjs "texto" [--area [A]] [--solo-palabras | --solo-significado] [--reindexar]\n'
-  + '  Busca en docs/, scripts/ y anon/ de todas las areas (del registro de tareas.db) y de la raiz.\n'
-  + '  fuentes/ y privado/ no se indexan nunca (datos personales sin anonimizar); lo buscable de ellos va a anon/.\n'
+  + '  Busca en docs/, scripts/ y seudo/ de todas las areas (del registro de tareas.db) y de la raiz.\n'
+  + '  fuentes/ y privado/ no se indexan nunca (datos personales sin seudonimizar); lo buscable de ellos va a seudo/.\n'
   + '  Por defecto mezcla dos busquedas (fusion por rango reciproco):\n'
   + '    palabras: todas en la misma linea, sin acentos y por prefijo ("calef" encuentra "calefaccion");\n'
   + '    significado: fragmentos de ~' + TAM + ' caracteres parecidos a la pregunta aunque no compartan palabras.\n'
@@ -397,7 +397,7 @@ async function prueba(rojo) {
   const env = { VG_RAIZ: d, VG_DB: path.join(d, 'tareas.db') };
   const tareas = path.join(path.dirname(AQUI), 'tareas.mjs');
   const uno = path.join(d, 'prueba', 'uno'), dos = path.join(d, 'prueba', 'dos');
-  for (const c of ['docs', 'fuentes', 'privado', 'anon', 'scripts', 'trabajo/1', 'docs/privado']) fs.mkdirSync(path.join(uno, c), { recursive: true });
+  for (const c of ['docs', 'fuentes', 'privado', 'seudo', 'scripts', 'trabajo/1', 'docs/privado']) fs.mkdirSync(path.join(uno, c), { recursive: true });
   for (const c of [path.join(dos, 'docs'), path.join(d, 'docs')]) fs.mkdirSync(c, { recursive: true });
   const t = (args) => ejecuta(tareas, args, { cwd: d, env });
   t(['area', 'general', '--descripcion', 'raiz']); t(['area', 'prueba/uno', '--descripcion', 'uno']); t(['area', 'prueba/dos', '--descripcion', 'dos']);
@@ -410,7 +410,7 @@ async function prueba(rojo) {
   w('prueba/uno/fuentes/correo.md', 'QWERTYFUENTE en un correo guardado\n');
   w('prueba/uno/privado/dni.md', 'QWERTYPRIVADO numero de documento\n');
   w('prueba/uno/docs/privado/nota.md', 'QWERTYPRIVADO dentro de docs/privado\n');
-  w('prueba/uno/anon/resumen.md', 'Resumen ANONIMIZADO del contrato de suministro\n');
+  w('prueba/uno/seudo/resumen.md', 'Resumen SEUDONIMIZADO del contrato de suministro\n');
   w('prueba/uno/scripts/riego.mjs', '// programa el riego del huerto\n');
   w('prueba/uno/trabajo/1/nota.md', 'ZORBAX en trabajo no se indexa\n');
   w('prueba/dos/docs/muchas.md', Array.from({ length: 30 }, (_, i) => 'linea ' + i + ' con troncos ' + 'relleno '.repeat(40)).join('\n'));
@@ -443,7 +443,7 @@ async function prueba(rojo) {
       ok(b(['qwertyfuente']), /sin resultados/, 'fuentes'); ok(b(['qwertyprivado']), /sin resultados/, 'privado');
       const r = idx(); afirma(r.length > 0 && !r.some((x) => /(^|\/)(fuentes|privado)\//.test(x)), 'en el indice: ' + r.filter((x) => /fuentes|privado/.test(x)));
     }],
-    ['anon/ y scripts/ se indexan', () => { ok(b(['anonimizado', '--solo-palabras']), /^prueba\/uno\/anon\/resumen\.md:1 /m, 'anon'); ok(b(['huerto', '--solo-palabras']), /^prueba\/uno\/scripts\/riego\.mjs:1 /m, 'scripts'); }],
+    ['seudo/ y scripts/ se indexan', () => { ok(b(['seudonimizado', '--solo-palabras']), /^prueba\/uno\/seudo\/resumen\.md:1 /m, 'seudo'); ok(b(['huerto', '--solo-palabras']), /^prueba\/uno\/scripts\/riego\.mjs:1 /m, 'scripts'); }],
     ['trabajo/ no se indexa', () => afirma(!/trabajo/.test(b(['zorbax']).stdout), 'aparece trabajo/')],
     ['md: sin acentos, por prefijo y linea exacta', () => ok(b(['calefaccion', '--solo-palabras']), /^prueba\/uno\/docs\/calefaccion\.md:1  # Calefacción$/m, 'md')],
     ['como mucho ' + MAX_RESULTADOS + ' resultados', () => { afirma(lineas(b(['troncos', '--solo-palabras'])).length === MAX_RESULTADOS, 'palabras'); afirma(lineas(b(['troncos'])).length === MAX_RESULTADOS, 'hibrida'); }],

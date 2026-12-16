@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // privacidad/filtro.mjs: capa 2 de privacidad. Hooks de Claude Code que seudonimizan lo que llega al modelo con el mismo mapa y
-// los mismos marcadores que sistema/anon.mjs (el mismo dato da siempre el mismo marcador). Node puro, sin Python. Eventos (hook.mjs):
+// los mismos marcadores que sistema/seudonimizar.mjs (el mismo dato da siempre el mismo marcador). Node puro, sin Python. Eventos (hook.mjs):
 //   post      PostToolUse (todas las herramientas): sustituye en la salida y la devuelve con su forma (updatedToolOutput)
 //   prompt    UserPromptSubmit: bloquea un mensaje con un identificador critico real y dice que marcador usar
 //   pre       PreToolUse (Edit|Write|Bash|Monitor|mcp__.*): todo marcador tiene que existir en el mapa; rehidrata
@@ -14,7 +14,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { RAIZ, bateria, afirma, tmp, limpiaTmp, ejecuta } from '../lib.mjs';
-import { abrirMapa, leeConfig, raizArchivo, dentroDe, codigoPara, ESQUEMA_MAPA, RUTA_MAPA, BANDEJA, dni, dniMalo, nie, ibanES, tarjeta, nss, casosDni, dniNormal } from '../anon/comun.mjs';
+import { abrirMapa, leeConfig, raizArchivo, dentroDe, codigoPara, ESQUEMA_MAPA, RUTA_MAPA, BANDEJA, dni, dniMalo, nie, ibanES, tarjeta, nss, casosDni, dniNormal } from '../seudonimo/comun.mjs';
 
 const AQUI = fileURLToPath(import.meta.url);
 const HOOK = path.join(path.dirname(AQUI), 'hook.mjs');
@@ -27,10 +27,10 @@ const AYUDA = 'Uso: node sistema/privacidad/filtro.mjs [--canario] [--medir] [--
   + '    pre       PreToolUse, matcher "Edit|Write|Bash|Monitor|mcp__.*": deniega si un marcador no existe en el mapa; rehidrata\n'
   + '              (marcador -> dato real) solo si Write/Edit escriben en "' + BANDEJA + '" del Archivo. sistema/ queda exento.\n'
   + '    pantalla  MessageDisplay: rehidrata los marcadores solo en pantalla\n'
-  + '  Reconoce, con los patrones de sistema/anon/motor.py: DNI/NIE (letra mod 23; tambien sin el cero inicial, con ceros de mas o partidos por OCR), IBAN (mod 97), tarjeta (Luhn y BIN), NSS (mod 97,\n'
+  + '  Reconoce, con los patrones de sistema/seudonimo/motor.py: DNI/NIE (letra mod 23; tambien sin el cero inicial, con ceros de mas o partidos por OCR), IBAN (mod 97), tarjeta (Luhn y BIN), NSS (mod 97,\n'
   + '  con separadores o contexto), CIP CatSalut (4 letras y 10 cifras) y CIP-SNS (con contexto), polizas (patrones "polizas" de\n'
   + '  ~/.local/share/vg-ia/config.json) y todo dato real que ya este en el mapa (~/.local/share/vg-ia/mapa.db).\n'
-  + '  Nombres, telefonos, correos y direcciones nuevos: con el motor residente (sistema/anon/servicio.mjs), solo en el alcance de\n'
+  + '  Nombres, telefonos, correos y direcciones nuevos: con el motor residente (sistema/seudonimo/servicio.mjs), solo en el alcance de\n'
   + '  "ner" de config.json (por defecto, el correo de Gmail y Microsoft 365 y el Read de documentos .txt, .eml, .csv, .html...;\n'
   + '  nunca codigo ni Bash). En ese alcance, si el servicio no responde, la salida se retiene (fallo cerrado).\n'
   + '  --canario   comprueba en memoria (sin tocar el mapa) que el filtro sustituye un IBAN y un DNI sinteticos; sale 1 si no\n'
@@ -203,7 +203,7 @@ export function filtrar(texto, cx, extra = null) {
   return { salida: salida + texto.slice(pos), n: tramos.length, tramos };
 }
 
-// ---------- nombres nuevos: motor residente (sistema/anon/servicio.py) ----------
+// ---------- nombres nuevos: motor residente (sistema/seudonimo/servicio.py) ----------
 // Los tramos del servicio vienen en UTF-16 (los de JavaScript). Ganan los de detecta (identificadores con control y lo ya conocido).
 export function fusiona(texto, tramos, extra) {
   const out = [...tramos];
@@ -235,7 +235,7 @@ export function pideNer(peticion, ms = 12000) {
     c.on('connect', () => c.end(JSON.stringify(peticion)));
     c.on('data', (d) => { s += d; });
     c.on('end', () => { clearTimeout(t); try { const j = JSON.parse(s); if (j.error) ko(new Error('el servicio de nombres falla: ' + j.error)); else ok(j); } catch { ko(new Error('el servicio de nombres responde algo que no es JSON')); } });
-    c.on('error', (e) => { clearTimeout(t); ko(new Error('el servicio de nombres no esta en marcha (' + e.code + '): node sistema/anon/servicio.mjs --estado')); });
+    c.on('error', (e) => { clearTimeout(t); ko(new Error('el servicio de nombres no esta en marcha (' + e.code + '): node sistema/seudonimo/servicio.mjs --estado')); });
   });
 }
 
@@ -302,7 +302,7 @@ export function hookPrompt(e) {
 }
 
 const RUTAS = ['file_path', 'notebook_path', 'path'];
-// Lo rehidratado en la bandeja queda con permisos 600, como lo deja desanon.mjs.
+// Lo rehidratado en la bandeja queda con permisos 600, como lo deja reidentificar.mjs.
 function enBandeja600(e) {
   const f = ['Write', 'Edit', 'MultiEdit'].includes(e.tool_name) && rutaDestino(e);
   if (f && fs.existsSync(f) && dentroDe(f, path.join(raizArchivo(), BANDEJA))) fs.chmodSync(f, 0o600);
@@ -310,7 +310,7 @@ function enBandeja600(e) {
 function rutaDestino(e) { const ti = e.tool_input || {}; const r = ti.file_path || ti.notebook_path; return typeof r === 'string' && r ? path.resolve(e.cwd || process.cwd(), r) : null; }
 export function hookPre(e) {
   const destino = rutaDestino(e);
-  if (destino && dentroDe(destino, path.join(RAIZ, 'sistema'))) return null; // el codigo del anonimizador lleva marcadores de ejemplo
+  if (destino && dentroDe(destino, path.join(RAIZ, 'sistema'))) return null; // el codigo del seudonimizador lleva marcadores de ejemplo
   const marcas = [...new Set(cadenas(e.tool_input).flatMap((s) => s.match(RE_MARCADOR) || []))];
   if (!marcas.length) return null;
   const db = fs.existsSync(RUTA_MAPA) ? abrirMapa() : null;
@@ -365,7 +365,7 @@ export function canario(dirProyecto) {
     // ping de verdad (un socket huerfano existe pero no responde): proceso aparte con tiempo maximo, porque el canario es sincrono
     if (n.activo !== false) {
       const ping = spawnSync(process.execPath, ['-e', "const c=require('net').connect(process.argv[1]);let s='';c.on('connect',()=>c.end('{\"op\":\"ping\"}'));c.on('data',d=>s+=d);c.on('end',()=>process.stdout.write(s));c.on('error',()=>{})", socketNer()], { encoding: 'utf8', timeout: 3000 });
-      if (!/"ok":\s*true/.test(ping.stdout || '')) return { ok: false, motivo: 'el servicio de nombres no responde (node sistema/anon/servicio.mjs --estado)' };
+      if (!/"ok":\s*true/.test(ping.stdout || '')) return { ok: false, motivo: 'el servicio de nombres no responde (node sistema/seudonimo/servicio.mjs --estado)' };
     }
     return { ok: true, ms: Math.round(performance.now() - t0) };
   } catch (e) { return { ok: false, motivo: String(e && e.message || e).slice(0, 120) }; }
@@ -374,8 +374,8 @@ export function canario(dirProyecto) {
 // ---------- medida ----------
 function medir() {
   const d = tmp();
-  const env = { VG_MAPA: path.join(d, 'mapa.db'), VG_ANON_CONFIG: path.join(d, 'config.json') };
-  fs.writeFileSync(env.VG_ANON_CONFIG, JSON.stringify({ polizas: ['QX-\\d{6}'] }));
+  const env = { VG_MAPA: path.join(d, 'mapa.db'), VG_SEUDO_CONFIG: path.join(d, 'config.json') };
+  fs.writeFileSync(env.VG_SEUDO_CONFIG, JSON.stringify({ polizas: ['QX-\\d{6}'] }));
   const texto = ('Linea de log normal con importes 1.234,56 y fechas 2026-12-01.\n').repeat(150) + 'DNI ' + dni(31415926) + ', IBAN ' + ibanES('21000418450200051332') + '\n';
   const entrada = JSON.stringify({ hook_event_name: 'PostToolUse', tool_name: 'Read', tool_input: { file_path: 'x.md' }, tool_response: { type: 'text', file: { filePath: 'x.md', content: texto, numLines: 151, startLine: 1, totalLines: 151 } } });
   const vacia = JSON.stringify({ hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'ls' }, tool_response: { stdout: 'a\nb\n', stderr: '', interrupted: false } });
@@ -394,14 +394,14 @@ function medir() {
 
 // ---------- pruebas (solo datos sinteticos) ----------
 async function prueba(rojo) {
-  const mods = { anon: await import('../anon.mjs') };
+  const mods = { anon: await import('../seudonimizar.mjs') };
   const d = tmp();
   const ARCH = path.join(d, 'Archivo');
   fs.mkdirSync(path.join(ARCH, BANDEJA), { recursive: true });
   fs.mkdirSync(path.join(d, 'vault', 'sistema'), { recursive: true });
   const SOCK = path.join(d, 'ner.sock');
-  const env = { VG_MAPA: path.join(d, 'local', 'mapa.db'), VG_ANON_CONFIG: path.join(d, 'config.json'), VG_RAIZ: path.join(d, 'vault'), VG_PRESIDIO_SOCK: SOCK, VG_MOD_ACTIVO: '0' };
-  fs.writeFileSync(env.VG_ANON_CONFIG, JSON.stringify({ polizas: ['QX-\\d{6}', '(?i)ref\\.? (?P<n>ZZ\\d{5})'], archivo: ARCH }));
+  const env = { VG_MAPA: path.join(d, 'local', 'mapa.db'), VG_SEUDO_CONFIG: path.join(d, 'config.json'), VG_RAIZ: path.join(d, 'vault'), VG_PRESIDIO_SOCK: SOCK, VG_MOD_ACTIVO: '0' };
+  fs.writeFileSync(env.VG_SEUDO_CONFIG, JSON.stringify({ polizas: ['QX-\\d{6}', '(?i)ref\\.? (?P<n>ZZ\\d{5})'], archivo: ARCH }));
   // servicio de nombres simulado, en otro proceso (las llamadas al hook son sincronas): marca "Marta Ribas Puig" y cuenta las peticiones
   const SIM = path.join(d, 'sim.mjs'), CUENTA = path.join(d, 'sim.cuenta');
   fs.writeFileSync(SIM, "import net from 'node:net'; import fs from 'node:fs'; const [sock, cuenta, modo] = process.argv.slice(2); let n = 0;\n"
@@ -466,12 +466,12 @@ async function prueba(rojo) {
       const r = hook('post', lectura('Firma ANSELMO  QUIRÓS BATET; llama al 612 345 678. Anselmo solo no.'));
       afirma(r.j && r.j.hookSpecificOutput.updatedToolOutput.file.content === 'Firma [A. Q. B.~2]; llama al [TEL-1]. Anselmo solo no.', r.out);
     }],
-    ['mismo marcador que anon.mjs para el mismo dato (mismo mapa)', () => {
+    ['mismo marcador que seudonimizar.mjs para el mismo dato (mismo mapa)', () => {
       const { sinteticos } = mods.anon;
       const sa = sinteticos();
       const env2 = { ...env, VG_MAPA: path.join(d, 'local2', 'mapa.db') };
       fs.writeFileSync(path.join(d, 'a.txt'), sa.a);
-      const an = ejecuta(path.join(path.dirname(AQUI), '..', 'anon.mjs'), ['a.txt', '--salida', 'a.anon.md'], { cwd: d, env: env2 });
+      const an = ejecuta(path.join(path.dirname(AQUI), '..', 'seudonimizar.mjs'), ['a.txt', '--salida', 'a.anon.md'], { cwd: d, env: env2 });
       const anonimo = fs.existsSync(path.join(d, 'a.anon.md')) ? fs.readFileSync(path.join(d, 'a.anon.md'), 'utf8') : '';
       const r = ejecuta(HOOK, ['post'], { cwd: d, env: env2, input: JSON.stringify(lectura(sa.a)) });
       const c = r.stdout ? JSON.parse(r.stdout).hookSpecificOutput.updatedToolOutput.file.content : '';
@@ -588,15 +588,15 @@ async function prueba(rojo) {
       } finally { await para(p); }
     }],
     ['nombres nuevos: "ner": {"activo": false} lo apaga; "extensiones" lo amplia', async () => {
-      const cfg = JSON.parse(fs.readFileSync(env.VG_ANON_CONFIG, 'utf8'));
+      const cfg = JSON.parse(fs.readFileSync(env.VG_SEUDO_CONFIG, 'utf8'));
       const f2 = path.join(d, 'config-ner.json');
       fs.writeFileSync(f2, JSON.stringify({ ...cfg, ner: { activo: false } }));
-      const r = hook('post', leer('carta.txt', 'Querida Joan Mas Coll.'), { VG_ANON_CONFIG: f2 });
+      const r = hook('post', leer('carta.txt', 'Querida Joan Mas Coll.'), { VG_SEUDO_CONFIG: f2 });
       afirma(r.stdout === '', 'apagado ' + r.out);
       const p = await simula();
       try {
         fs.writeFileSync(f2, JSON.stringify({ ...cfg, ner: { extensiones: ['.md'] } }));
-        const m = hook('post', leer('nota.md', 'Firma Joan Mas Coll'), { VG_ANON_CONFIG: f2 });
+        const m = hook('post', leer('nota.md', 'Firma Joan Mas Coll'), { VG_SEUDO_CONFIG: f2 });
         afirma(m.j && m.j.hookSpecificOutput.updatedToolOutput.file.content === 'Firma [J. M. C.]', 'ampliado ' + m.out);
       } finally { await para(p); }
     }],

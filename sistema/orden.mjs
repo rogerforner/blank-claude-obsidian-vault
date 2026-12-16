@@ -14,9 +14,9 @@ const AYUDA = `Uso: node sistema/orden.mjs [--area <a> | --todo | --staged] [--p
   --todo         todo el vault (lo versionado y lo nuevo no ignorado)
   --staged       solo lo preparado para commit, con el contenido del index (lo llama sistema/git-hooks/pre-commit)
 Comprueba:
-  - estructura. Raiz: AGENTS.md, CLAUDE.md, README.md, LICENSE, tareas.db, .gitignore, .gitattributes, sistema/, anon/, .claude/{settings.json,
+  - estructura. Raiz: AGENTS.md, CLAUDE.md, README.md, LICENSE, tareas.db, .gitignore, .gitattributes, sistema/, seudo/, .claude/{settings.json,
     skills/,agents/}, .obsidian/, trabajo/<id>/ de tareas abiertas del general y las carpetas de espacio (las de las areas de tareas.db).
-    Area: AGENTS.md, CLAUDE.md, docs/, fuentes/, scripts/, anon/ (copias anonimizadas), trabajo/<id>/ de tareas abiertas del area,
+    Area: AGENTS.md, CLAUDE.md, docs/, fuentes/, scripts/, seudo/ (copias seudonimizadas), trabajo/<id>/ de tareas abiertas del area,
     .claude/{settings.json,skills/} y las carpetas que su AGENTS.md declare en una linea "Carpetas propias: a/, b/".
     En la raiz y en cada area, .agents/skills solo como enlace simbolico a ../.claude/skills (skills para otras IA).
   - AGENTS.md: raiz <= 5000 bytes, area <= 3000 bytes.
@@ -28,9 +28,9 @@ Salida: 0 en orden; 1 con un fallo por linea; 2 error de uso.`;
 
 const TECHO_RAIZ = 5000, TECHO_AREA = 3000;
 const RAIZ_FICHEROS = ['AGENTS.md', 'CLAUDE.md', 'README.md', 'LICENSE', 'tareas.db', '.gitignore', '.gitattributes'];
-const RAIZ_CARPETAS = ['sistema', 'anon', 'docs', '.obsidian'];
+const RAIZ_CARPETAS = ['sistema', 'seudo', 'docs', '.obsidian'];
 const AREA_FICHEROS = ['AGENTS.md', 'CLAUDE.md'];
-const AREA_CARPETAS = ['docs', 'fuentes', 'scripts', 'anon'];
+const AREA_CARPETAS = ['docs', 'fuentes', 'scripts', 'seudo'];
 // .agents/skills: el mismo juego de skills para otras IA, como enlace a .claude/skills (nunca una copia).
 const ENLACE_SKILLS = '../.claude/skills';
 // Los patrones se montan por partes para que este fichero no se denuncie a si mismo.
@@ -272,7 +272,7 @@ async function prueba(rojo) {
       t(['nueva', '--titulo', 'Vieja', '--caduca', '2000-01-01'], path.join(d, 'prueba/uno'));
       mal(orden(['--todo']), /tarea #2 \(prueba\/uno\) caducada el 2000-01-01/, 'caducada'); ok(orden(['--area', 'prueba/dos']), 'otra area');
       mal(orden([], path.join(d, 'prueba/uno')), /caducada/, 'area por cwd'); t(['cerrar', '2', '--resultado', 'ya no aplica', '--descartada'], path.join(d, 'prueba/uno')); }],
-    ['anon/ vale en un area y en la raiz', () => { w('prueba/uno/anon/f.md', '---\norigen: Archivo/x.pdf\n---\n'); w('anon/g.md', 'g\n'); ok(orden(['--todo']), 'anon'); rm('prueba/uno/anon/f.md'); rm('anon/g.md'); }],
+    ['seudo/ vale en un area y en la raiz', () => { w('prueba/uno/seudo/f.md', '---\norigen: Archivo/x.pdf\n---\n'); w('seudo/g.md', 'g\n'); ok(orden(['--todo']), 'seudo'); rm('prueba/uno/seudo/f.md'); rm('seudo/g.md'); }],
     ['.agents/skills: enlace a ../.claude/skills vale; copia, otro destino u otra cosa en .agents/ fallan', () => {
       fs.mkdirSync(path.join(d, '.agents')); fs.symlinkSync('../.claude/skills', path.join(d, '.agents/skills'));
       fs.mkdirSync(path.join(d, 'prueba/uno/.agents')); fs.symlinkSync('../.claude/skills', path.join(d, 'prueba/uno/.agents/skills'));

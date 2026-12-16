@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// anon/servicio.mjs: controla el motor de anon residente (servicio.py) como agente de launchd del usuario.
+// seudonimo/servicio.mjs: controla el motor de seudonimización residente (servicio.py) como agente de launchd del usuario.
 import fs from 'node:fs';
 import os from 'node:os';
 import net from 'node:net';
@@ -13,10 +13,10 @@ const PY_SERVICIO = path.join(path.dirname(AQUI), 'servicio.py');
 const ETIQUETA = 'local.vg-ia.presidio';
 const DATOS = () => path.join(os.homedir(), '.local', 'share', 'vg-ia');
 const SOCK = () => process.env.VG_PRESIDIO_SOCK || path.join(DATOS(), 'presidio.sock');
-const PYTHON = () => process.env.VG_ANON_PY || path.join(DATOS(), 'venv', 'bin', 'python');
+const PYTHON = () => process.env.VG_SEUDO_PY || path.join(DATOS(), 'venv', 'bin', 'python');
 const PLIST = () => path.join(os.homedir(), 'Library', 'LaunchAgents', ETIQUETA + '.plist');
-const AYUDA = `Uso: node sistema/anon/servicio.mjs --estado | --instalar | --desinstalar | --reiniciar | --plist | --prueba [--rojo] | --ayuda
-  El motor de anon (Presidio + spaCy, sistema/anon/servicio.py) residente en un socket Unix solo de este usuario
+const AYUDA = `Uso: node sistema/seudonimo/servicio.mjs --estado | --instalar | --desinstalar | --reiniciar | --plist | --prueba [--rojo] | --ayuda
+  El motor de seudonimización (Presidio + spaCy, sistema/seudonimo/servicio.py) residente en un socket Unix solo de este usuario
   (~/.local/share/vg-ia/presidio.sock, 600), para que el filtro de privacidad vea nombres, telefonos y direcciones nuevos
   sin arrancar Python en cada llamada. Carga en unos 6 s y ocupa unos 2 GB de RAM.
   --estado      pregunta al servicio: "servicio OK (modelo, pid, RAM)" o "servicio KO: motivo" (sale 1)
@@ -62,7 +62,7 @@ async function estado() {
     if (!r.ok) throw new Error('respuesta inesperada');
     const rss = spawnSync('ps', ['-o', 'rss=', '-p', String(r.pid)], { encoding: 'utf8' }).stdout.trim();
     return { ok: true, texto: 'servicio OK (' + r.modelo + ', pid ' + r.pid + (rss ? ', ' + Math.round(Number(rss) / 1024) + ' MB' : '') + ')' };
-  } catch (e) { return { ok: false, texto: 'servicio KO: ' + e.message + ' (node sistema/anon/servicio.mjs --instalar)' }; }
+  } catch (e) { return { ok: false, texto: 'servicio KO: ' + e.message + ' (node sistema/seudonimo/servicio.mjs --instalar)' }; }
 }
 
 const lc = (...a) => spawnSync('launchctl', a, { encoding: 'utf8' });
@@ -75,11 +75,13 @@ async function principal(a) {
   if (a.includes('--estado')) { const r = await estado(); console.log(r.texto); process.exitCode = r.ok ? 0 : 1; return; }
   if (a.includes('--instalar')) {
     if (process.platform !== 'darwin') { console.log('--instalar usa launchd (solo macOS): en otro sistema arranca a mano ' + PYTHON() + ' -I ' + PY_SERVICIO + ' (o con systemd --user)'); process.exitCode = 1; return; }
-    if (!fs.existsSync(PYTHON())) { console.log('falta el entorno de Python: node sistema/instalar-anon.mjs'); process.exitCode = 1; return; }
+    if (!fs.existsSync(PYTHON())) { console.log('falta el entorno de Python: node sistema/instalar-seudonimizar.mjs'); process.exitCode = 1; return; }
     fs.mkdirSync(path.dirname(PLIST()), { recursive: true });
     fs.writeFileSync(PLIST(), plist());
     lc('bootout', dominio() + '/' + ETIQUETA);
-    const b = lc('bootstrap', dominio(), PLIST());
+    // launchd tarda en soltar el servicio tras el bootout: bootstrap seguido falla con 5 (Input/output error). Se reintenta.
+    let b;
+    for (let i = 0; i < 10; i++) { await new Promise((ok) => setTimeout(ok, 1500)); b = lc('bootstrap', dominio(), PLIST()); if (b.status === 0) break; }
     if (b.status !== 0) { console.log('launchctl bootstrap falla: ' + String(b.error ? b.error.message : (b.stderr || b.stdout || '')).trim()); process.exitCode = 1; return; }
     for (let i = 0; i < 40; i++) { const r = await estado(); if (r.ok) { console.log('instalado: ' + r.texto); return; } await new Promise((ok) => setTimeout(ok, 1000)); }
     console.log('instalado, pero no responde en 40 s: mira ~/.local/share/vg-ia/presidio.log'); process.exitCode = 1; return;
@@ -94,8 +96,8 @@ async function prueba(rojo) {
   const sock = path.join(d, 's.sock');
   const casos = [
     ['plist: etiqueta, python -I, servicio, KeepAlive y registro en la carpeta de datos', () => {
-      const p = plist('/py/bin/python', '/v/sistema/anon/servicio.py', '/datos');
-      afirma(p.includes('<string>' + ETIQUETA + '</string>') && p.includes('<string>/py/bin/python</string><string>-I</string><string>/v/sistema/anon/servicio.py</string>')
+      const p = plist('/py/bin/python', '/v/sistema/seudonimo/servicio.py', '/datos');
+      afirma(p.includes('<string>' + ETIQUETA + '</string>') && p.includes('<string>/py/bin/python</string><string>-I</string><string>/v/sistema/seudonimo/servicio.py</string>')
         && p.includes('<key>KeepAlive</key><true/>') && p.includes('<string>/datos/presidio.log</string>'), p);
     }],
     ['--estado: KO sin servicio (sale 1); OK con uno que responde', async () => {
@@ -117,7 +119,7 @@ async function prueba(rojo) {
       afirma(!/print\([^)]*(texto|datos|spans)/.test(py) && /"error": type\(e\).__name__/.test(py), 'servicio.py registra contenido');
     }],
   ];
-  await bateria('anon/servicio.mjs', casos, rojo);
+  await bateria('seudonimo/servicio.mjs', casos, rojo);
   limpiaTmp(d);
 }
 

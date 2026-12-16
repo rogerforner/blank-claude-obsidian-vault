@@ -14,7 +14,7 @@ Repositorio: https://github.com/rogerforner/blank-claude-obsidian-vault
 5. [El día a día](#el-día-a-día)
 6. [Cómo funciona el método y por qué](#cómo-funciona-el-método-y-por-qué)
 7. [Estructura de carpetas](#estructura-de-carpetas)
-8. [Privacidad: anonimizar para la IA](#privacidad-anonimizar-para-la-ia)
+8. [Privacidad: seudonimizar para la IA](#privacidad-seudonimizar-para-la-ia)
 9. [Sesiones con Herdr (opcional)](#sesiones-con-herdr-opcional)
 10. [Configuración: cada ajuste y por qué](#configuración-cada-ajuste-y-por-qué)
 11. [Otras herramientas](#otras-herramientas)
@@ -26,7 +26,7 @@ Repositorio: https://github.com/rogerforner/blank-claude-obsidian-vault
 - **Cada asunto es un área** (por ejemplo `papeles/seguros` o `proyectos/web`): una carpeta con sus propias reglas. En cada área trabaja un **coordinador**, que es una sesión de Claude Code abierta en esa carpeta.
 - **Lo pendiente es una lista de tareas** guardada en `tareas.db`, una pequeña base de datos. La sesión hace las tareas de una en una: termina una, la cierra y sigue con la siguiente. Como todo queda escrito en la base, nada depende de que la IA «se acuerde».
 - **La IA no hace nada irreversible sin ti.** Prepara el correo, el trámite o el pago, se para y te avisa.
-- **Tus datos personales se protegen** antes de llegar a la IA: los documentos pasan por un anonimizador que funciona en tu ordenador y cambia DNI, IBAN, nombres, teléfonos o direcciones por marcadores como `[DNI-1]` o `[A. B.]`.
+- **Tus datos personales se protegen** antes de llegar a la IA: los documentos pasan por un seudonimizador que funciona en tu ordenador y cambia DNI, IBAN, nombres, teléfonos o direcciones por marcadores como `[DNI-1]` o `[A. B.]`.
 - **Todo queda en git**, el sistema de control de versiones: cada cambio se puede ver y deshacer.
 
 ## Palabras que vas a ver
@@ -46,6 +46,7 @@ Repositorio: https://github.com/rogerforner/blank-claude-obsidian-vault
 | Archivo | la carpeta, fuera del vault, donde guardas tus documentos originales; la IA no puede leerla |
 | marcador | lo que sustituye un dato personal en la copia que ve la IA, como `[DNI-1]` |
 | mapa | la tabla, guardada solo en tu ordenador, que recuerda qué dato real hay detrás de cada marcador |
+| seudonimizar | cambiar los datos que identifican a alguien por marcadores; como el mapa permite deshacerlo, no es anonimizar |
 
 ## Qué necesitas
 
@@ -57,7 +58,7 @@ Repositorio: https://github.com/rogerforner/blank-claude-obsidian-vault
 | Claude Code con una suscripción (no una clave de API) | las sesiones; con clave de API se paga por uso y el arranque se para | sí |
 | Obsidian | leer y editar el vault con comodidad | no |
 | Herdr | una pestaña por coordinador y relevo automático | no |
-| Python 3.12 a 3.14, poppler y `textutil` o pandoc | anonimizar documentos | solo para anonimizar |
+| Python 3.12 a 3.14, poppler y `textutil` o pandoc | seudonimizar documentos | solo para seudonimizar |
 | Python 3.12 o 3.13 (o `uv`) | búsqueda por significado (`buscar.mjs --instalar`) | no |
 
 En macOS, casi todo se instala con [Homebrew](https://brew.sh): `brew install node git sqlite poppler`.
@@ -94,7 +95,7 @@ claude --dangerously-skip-permissions
 ```
 - Claude Code te preguntará si confías en la carpeta: di que sí. Si no, las sesiones que abra el relevo se quedarán paradas en esa pregunta.
 - La opción `--dangerously-skip-permissions` hace que la IA no te pida permiso a cada paso. Es segura aquí porque lo que no debe hacer nunca está prohibido en `.claude/settings.json` y esas prohibiciones se aplican igual. Sin ella, Claude Code te preguntará antes de casi todo.
-- Al arrancar verás la fecha, el rol (`coordinador general`), `cuenta OK`, el estado del filtro de privacidad y la tarea siguiente. Si sale una línea `PRIVACIDAD:`, el filtro aún no está instalado: instálalo siguiendo [Privacidad](#privacidad-anonimizar-para-la-ia) o desactívalo de momento (ver [Si algo falla](#si-algo-falla)).
+- Al arrancar verás la fecha, el rol (`coordinador general`), `cuenta OK`, el estado del filtro de privacidad y la tarea siguiente. Si sale una línea `PRIVACIDAD:`, el filtro aún no está instalado: instálalo siguiendo [Privacidad](#privacidad-seudonimizar-para-la-ia) o desactívalo de momento (ver [Si algo falla](#si-algo-falla)).
 
 **6. Crea tu primera área.** Desde la raíz, pídeselo al coordinador general (usa la skill `area-nueva`) o hazlo tú con su script:
 ```
@@ -113,12 +114,12 @@ git commit -m "área papeles/seguros: alta; retirada el área de ejemplo" -- pap
 
 **8. Dale la primera tarea y abre su coordinador:**
 ```
-node sistema/tareas.mjs nueva --area papeles/seguros --titulo "Inventario de pólizas y vencimientos" --siguiente "Anonimizar las pólizas del Archivo y listar coberturas y fechas"
+node sistema/tareas.mjs nueva --area papeles/seguros --titulo "Inventario de pólizas y vencimientos" --siguiente "Seudonimizar las pólizas del Archivo y listar coberturas y fechas"
 cd papeles/seguros && claude --dangerously-skip-permissions
 ```
 Al arrancar, la sesión recibe la tarea y se pone con ella.
 
-**9. Lo opcional**, cuando lo necesites: la [anonimización](#privacidad-anonimizar-para-la-ia), la búsqueda por significado (`node sistema/buscar.mjs --instalar`) y [Herdr](#sesiones-con-herdr-opcional).
+**9. Lo opcional**, cuando lo necesites: la [seudonimización](#privacidad-seudonimizar-para-la-ia), la búsqueda por significado (`node sistema/buscar.mjs --instalar`) y [Herdr](#sesiones-con-herdr-opcional).
 
 ## El día a día
 
@@ -226,12 +227,12 @@ Los commits se hacen nombrando los ficheros (`git add <rutas>` y `git commit -m 
 │   ├── orden.mjs             vigilante del orden (lo llama el pre-commit)
 │   ├── arranque.mjs          hook de arranque: fecha, rol, cuenta, filtro de privacidad y tarea siguiente
 │   ├── relevo.mjs            relevo de sesiones por Herdr
-│   ├── buscar.mjs            búsqueda por palabras y por significado en docs/, scripts/ y anon/
-│   ├── anon.mjs, anon/       anonimización de originales y motor de detección (anon/servicio.mjs lo deja cargado)
-│   ├── desanon.mjs           vuelta de lo anonimizado a datos reales, fuera del vault
+│   ├── buscar.mjs            búsqueda por palabras y por significado en docs/, scripts/ y seudo/
+│   ├── seudonimizar.mjs, seudo/       seudonimización de originales y motor de detección (seudo/servicio.mjs lo deja cargado)
+│   ├── reidentificar.mjs           vuelta de lo seudonimizado a datos reales, fuera del vault
 │   ├── privacidad/           hooks de privacidad (hook.mjs), su lógica (filtro.mjs) y el adaptador del mod (lote.mjs)
 │   ├── mod-privacidad/       mod de Claude Code que seudonimiza todo lo que sale hacia el modelo (opcional)
-│   ├── instalar-anon.mjs     prepara la anonimización en la máquina
+│   ├── instalar-seudonimizar.mjs     prepara la seudonimización en la máquina
 │   ├── evidencia.mjs         conservación de documentos web como prueba (sellos de tiempo, Wayback)
 │   ├── lib.mjs               utilidades comunes (base, rol por carpeta, batería de pruebas)
 │   ├── plantilla-AGENTS-area.md       AGENTS.md de partida de un área
@@ -243,7 +244,7 @@ Los commits se hacen nombrando los ficheros (`git add <rutas>` y `git commit -m 
     ├── .claude/settings.json perfil del área
     ├── docs/                 documentación viva para operar sin IA, con los comandos exactos
     ├── fuentes/              originales intocables sin datos personales (manuales, fichas, acuses)
-    ├── anon/                 copias anonimizadas de originales del Archivo
+    ├── seudo/                 copias seudonimizadas de originales del Archivo
     ├── scripts/              scripts propios, con --ayuda y --prueba
     ├── trabajo/<id>/         temporal de una tarea abierta (plan.md); se borra al cerrarla
     └── privado/              ignorado por git: lo que no debe versionarse
@@ -251,18 +252,18 @@ Los commits se hacen nombrando los ficheros (`git add <rutas>` y `git commit -m 
 
 No puede haber nada más: un fichero o carpeta fuera de este esquema hace fallar `orden.mjs` y el commit. Si un área necesita carpetas propias de código o configuración, las declara en su `AGENTS.md` con una línea `Carpetas propias: config/, otra/`. Las carpetas `docs/`, `fuentes/`, `scripts/` y `trabajo/` aparecen con su primer fichero.
 
-## Privacidad: anonimizar para la IA
+## Privacidad: seudonimizar para la IA
 
 ### La idea en un minuto
 Todo lo que lee una sesión de Claude Code se envía a Anthropic para que el modelo lo procese. Por eso, los documentos con datos personales (facturas, contratos, informes médicos) no se le dan tal cual: primero se hace una copia en la que los datos que identifican a alguien se cambian por marcadores. La IA entiende igual el documento (importes, fechas, conceptos), pero no ve el DNI, el IBAN ni el nombre real.
 
 1. Tus **originales** están en el **Archivo**, una carpeta fuera del vault (por defecto `~/Documents/Archivo`). Claude Code tiene prohibido leerla.
-2. `sistema/anon.mjs` coge un original, lo convierte a texto, busca los datos personales y escribe la copia en `<área>/anon/<nombre>.md`, con esos datos cambiados por marcadores. No toca importes, fechas, consumos ni nombres de empresas: la IA los necesita.
+2. `sistema/seudonimizar.mjs` coge un original, lo convierte a texto, busca los datos personales y escribe la copia en `<área>/seudo/<nombre>.md`, con esos datos cambiados por marcadores. No toca importes, fechas, consumos ni nombres de empresas: la IA los necesita.
 3. El **mapa** que relaciona cada marcador con su dato real está en `~/.local/share/vg-ia/mapa.db`, fuera del vault y prohibido a la IA. El mismo dato da siempre el mismo marcador.
-4. Para la vuelta, `sistema/desanon.mjs` pone los datos reales en un texto con marcadores (una carta que ha redactado la IA, por ejemplo) y lo deja en la carpeta `00 Bandeja/` del Archivo o en el portapapeles, nunca dentro del vault.
+4. Para la vuelta, `sistema/reidentificar.mjs` pone los datos reales en un texto con marcadores (una carta que ha redactado la IA, por ejemplo) y lo deja en la carpeta `00 Bandeja/` del Archivo o en el portapapeles, nunca dentro del vault.
 5. Además, unos **hooks de privacidad** vigilan lo que entra y sale de cada sesión (ver [Protección automática](#protección-automática-en-cada-sesión)).
 
-La detección funciona por completo en tu ordenador. La hace [Microsoft Presidio](https://microsoft.github.io/presidio/), una herramienta libre para encontrar datos personales en textos, apoyada en [spaCy](https://spacy.io), una librería de lenguaje con modelos en español (y, si quieres, en catalán) que reconocen nombres de personas aunque no estén en ninguna lista. A eso se suman reconocedores propios para los datos españoles. El código está en `sistema/anon/motor.py`.
+La detección funciona por completo en tu ordenador. La hace [Microsoft Presidio](https://microsoft.github.io/presidio/), una herramienta libre para encontrar datos personales en textos, apoyada en [spaCy](https://spacy.io), una librería de lenguaje con modelos en español (y, si quieres, en catalán) que reconocen nombres de personas aunque no estén en ninguna lista. A eso se suman reconocedores propios para los datos españoles. El código está en `sistema/seudonimo/motor.py`.
 
 **Qué se sustituye:** nombres por iniciales (`[A. B.]`, también en mayúsculas), DNI/NIE válidos (`[DNI-n]`, también partidos, sin el cero o con letras mal leídas por un escáner), tarjeta sanitaria (`[CIP-n]`), NSS, pasaporte, IBAN válido (`[IBAN-n ···1234]`), tarjetas bancarias, pólizas y contratos (`[POL-n ···1234]`), teléfonos, correos y direcciones (`[DIR-n Población]`, también abreviadas, en mayúsculas o rurales).
 
@@ -277,8 +278,8 @@ Y un Python 3.12 a 3.14 (`brew install python@3.14` o el del sistema).
 
 **2. El motor de detección:**
 ```
-node sistema/instalar-anon.mjs --comprobar   # dice qué hay y qué falta; no toca nada
-node sistema/instalar-anon.mjs               # lo instala
+node sistema/instalar-seudonimizar.mjs --comprobar   # dice qué hay y qué falta; no toca nada
+node sistema/instalar-seudonimizar.mjs               # lo instala
 ```
 Si lo repites, solo hace lo que falte. Lo que hace:
 - crea `~/.local/share/vg-ia/`, accesible solo para tu usuario;
@@ -295,7 +296,7 @@ python3.14 -m venv ~/.local/share/vg-ia/venv
 ~/.local/share/vg-ia/venv/bin/python -m spacy download es_core_news_lg
 ~/.local/share/vg-ia/venv/bin/python -m spacy download ca_core_news_lg   # opcional: catalán
 ```
-**Catalán:** si tus papeles llegan en catalán (o en los dos idiomas), instala `ca_core_news_lg` (o `ca_core_news_md`). El motor lo usa junto al español; `VG_ANON_MODELO_CA=ninguno` lo apaga. Sin él, `anon.mjs` avisa en cada documento y algún nombre en catalán podría escaparse. Su licencia es GPL 3.0: se descarga en tu ordenador y no se incluye en la plantilla.
+**Catalán:** si tus papeles llegan en catalán (o en los dos idiomas), instala `ca_core_news_lg` (o `ca_core_news_md`). El motor lo usa junto al español; `VG_SEUDO_MODELO_CA=ninguno` lo apaga. Sin él, `seudonimizar.mjs` avisa en cada documento y algún nombre en catalán podría escaparse. Su licencia es GPL 3.0: se descarga en tu ordenador y no se incluye en la plantilla.
 
 **3. Configurar** `~/.local/share/vg-ia/config.json`. Ejemplo con datos inventados:
 ```json
@@ -318,12 +319,12 @@ Este fichero lleva datos reales: no lo copies al vault ni se lo enseñes a la IA
 ```
 mkdir -p ~/Documents/Archivo/"00 Bandeja"
 ```
-Ordénalo por temas (por ejemplo `01 Hogar/`, `02 Banco/`, `03 Salud/`), con un `README.md` que diga qué va en cada uno. El nombre y la carpeta de un original aparecen en la cabecera de su copia: no pongas datos personales en ellos (si llevan un DNI, un IBAN o un teléfono, `anon.mjs` se niega a copiarlo).
+Ordénalo por temas (por ejemplo `01 Hogar/`, `02 Banco/`, `03 Salud/`), con un `README.md` que diga qué va en cada uno. El nombre y la carpeta de un original aparecen en la cabecera de su copia: no pongas datos personales en ellos (si llevan un DNI, un IBAN o un teléfono, `seudonimizar.mjs` se niega a copiarlo).
 
 **5. Comprobar:**
 ```
-node sistema/anon.mjs --prueba                  # prueba con documentos inventados (necesita el motor instalado)
-node sistema/desanon.mjs --prueba
+node sistema/seudonimizar.mjs --prueba                  # prueba con documentos inventados (necesita el motor instalado)
+node sistema/reidentificar.mjs --prueba
 node sistema/privacidad/filtro.mjs --canario    # "filtro OK": sustituye un IBAN y un DNI inventados en memoria
 node sistema/privacidad/filtro.mjs --prueba
 node sistema/privacidad/hook.mjs --prueba       # falla cerrado si el filtro no carga
@@ -332,19 +333,19 @@ Cada prueba admite `--rojo`, que le da la vuelta a las comprobaciones y tiene qu
 
 ### Usar
 
-**Anonimizar un original**, desde la carpeta del área donde va la copia:
+**Seudonimizar un original**, desde la carpeta del área donde va la copia:
 ```
 cd ejemplo/area
-node ../../sistema/anon.mjs --archivo "01 Hogar/factura-luz.pdf"     # -> anon/factura-luz.md
-node ../../sistema/anon.mjs --archivo "<ruta>" --area <otra área>   # la copia va a otra área
-node ../../sistema/anon.mjs <fichero> --salida anon/x.md             # un fichero cualquiera
+node ../../sistema/seudonimizar.mjs --archivo "01 Hogar/factura-luz.pdf"     # -> seudo/factura-luz.md
+node ../../sistema/seudonimizar.mjs --archivo "<ruta>" --area <otra área>   # la copia va a otra área
+node ../../sistema/seudonimizar.mjs <fichero> --salida seudo/x.md             # un fichero cualquiera
 ```
 Admite PDF, texto (txt, md, csv, tsv, json), correo (eml), documentos (docx, doc, rtf, odt, html) y hojas de Excel (xls, xlsx), como los extractos bancarios: cada hoja sale como una sección, con una fila por línea. La copia empieza con `origen: Archivo/<ruta>` y la fecha. El informe dice cuántas sustituciones hizo de cada tipo. Si después de sustituir queda un DNI/NIE, un IBAN, una tarjeta, un teléfono o un correo sin cambiar, sale con 1 y no escribe la copia. Si el original está en iCloud y no descargado, lo descarga con `brctl` y espera (solo macOS).
 
 **Volver a datos reales:**
 ```
-node sistema/desanon.mjs ejemplo/area/anon/respuesta.md                 # -> Archivo/00 Bandeja/respuesta.md
-node sistema/desanon.mjs ejemplo/area/anon/respuesta.md --portapapeles  # o al portapapeles (pbcopy, solo macOS)
+node sistema/reidentificar.mjs ejemplo/area/seudo/respuesta.md                 # -> Archivo/00 Bandeja/respuesta.md
+node sistema/reidentificar.mjs ejemplo/area/seudo/respuesta.md --portapapeles  # o al portapapeles (pbcopy, solo macOS)
 ```
 
 ### Protección automática en cada sesión
@@ -357,16 +358,16 @@ Los hooks de privacidad están en el `.claude/settings.json` de la raíz y de ca
 
 **Nombres, teléfonos y direcciones que aún no están en el mapa:** los busca el motor de detección, que se queda cargado en segundo plano (el servicio de nombres), solo en el alcance de `ner` de `config.json`: por defecto, el correo de Gmail y Microsoft 365 y la lectura de documentos `.txt`, `.eml`, `.csv`, `.html`…; nunca código ni Bash. El motor carga una vez (unos 6 s y unos 2 GB de RAM) y escucha en un socket solo de tu usuario (`~/.local/share/vg-ia/presidio.sock`). En ese alcance, si no responde, la salida se retiene. Solo macOS (agente de launchd):
 ```
-node sistema/anon/servicio.mjs --instalar    # arranca al iniciar sesión en el ordenador y se relanza si cae
-node sistema/anon/servicio.mjs --estado      # «servicio OK (modelo, pid, RAM)» o «servicio KO: motivo»
-node sistema/anon/servicio.mjs --desinstalar
+node sistema/seudonimo/servicio.mjs --instalar    # arranca al iniciar sesión en el ordenador y se relanza si cae
+node sistema/seudonimo/servicio.mjs --estado      # «servicio OK (modelo, pid, RAM)» o «servicio KO: motivo»
+node sistema/seudonimo/servicio.mjs --desinstalar
 ```
 Sin el servicio, el canario del filtro sale KO y el arranque muestra `PRIVACIDAD:`. Si no lo quieres (o no usas macOS), apágalo con `"ner": {"activo": false}` en `config.json`.
 
 Si el filtro falla, el hook falla cerrado: sustituye la salida por un aviso con la misma forma, nunca deja pasar el dato.
 
 ### Mod de privacidad (opcional)
-Los hooks ven las salidas de las herramientas, pero no todo lo que sale hacia el modelo. El mod (`sistema/mod-privacidad/`, un plugin de Claude Code) sustituye en memoria los datos personales por marcadores en todo lo que se envía: tu mensaje, ficheros con @, `CLAUDE.md`, skills, resultados de herramientas, subagentes y resúmenes de la conversación. Usa el mismo filtro, el mismo mapa y los mismos marcadores que `anon.mjs` (a través de `sistema/privacidad/lote.mjs`). Con el mod activo, el hook de tu mensaje ya no lo retiene: sale reescrito con marcadores.
+Los hooks ven las salidas de las herramientas, pero no todo lo que sale hacia el modelo. El mod (`sistema/mod-privacidad/`, un plugin de Claude Code) sustituye en memoria los datos personales por marcadores en todo lo que se envía: tu mensaje, ficheros con @, `CLAUDE.md`, skills, resultados de herramientas, subagentes y resúmenes de la conversación. Usa el mismo filtro, el mismo mapa y los mismos marcadores que `seudonimizar.mjs` (a través de `sistema/privacidad/lote.mjs`). Con el mod activo, el hook de tu mensaje ya no lo retiene: sale reescrito con marcadores.
 ```
 node sistema/mod-privacidad/instalar.mjs --instalar [--binarios dejar|retener]   # para todas tus sesiones de Claude Code
 node sistema/mod-privacidad/instalar.mjs --estado
@@ -377,7 +378,7 @@ claude --plugin-dir sistema/mod-privacidad                                     #
 
 ### Qué protege y qué no
 Protege:
-- los documentos que pasan por `anon.mjs`: la IA trabaja con la copia anonimizada, nunca con el original;
+- los documentos que pasan por `seudonimizar.mjs`: la IA trabaja con la copia seudonimizada, nunca con el original;
 - los identificadores críticos (DNI/NIE, IBAN, tarjeta, NSS, CIP, pólizas) y todo lo ya conocido del mapa en lo que devuelve cualquier herramienta, y en tus mensajes (los retiene);
 - la lectura del Archivo, del mapa y de `config.json` por Claude Code (prohibiciones).
 
@@ -389,7 +390,7 @@ No protege:
 - lo ya enviado: leer un fichero ya lo manda al proveedor;
 - un hook que pase de su tiempo (15 s) no puede bloquear; además, cada llamada suma unos 100 ms de arranque de Node.
 
-Solo macOS: `textutil` (en Linux, pandoc), `brctl` y la descarga de originales de iCloud, `pbcopy` (`desanon.mjs --portapapeles`), el servicio de nombres, las rutas de Homebrew `/opt/homebrew/bin` y la prohibición de `~/Library/Mobile Documents/com~apple~CloudDocs/Documents/Archivo`.
+Solo macOS: `textutil` (en Linux, pandoc), `brctl` y la descarga de originales de iCloud, `pbcopy` (`reidentificar.mjs --portapapeles`), el servicio de nombres, las rutas de Homebrew `/opt/homebrew/bin` y la prohibición de `~/Library/Mobile Documents/com~apple~CloudDocs/Documents/Archivo`.
 
 ## Sesiones con Herdr (opcional)
 Herdr es un multiplexor de terminal para agentes de IA: un programa que reúne varias sesiones en pestañas. El método usa un espacio de trabajo para el vault y una pestaña por coordinador: el general en la raíz y cada área en su carpeta. No es obligatorio; sin él, abres y cierras las sesiones a mano.
@@ -463,13 +464,13 @@ Por qué: ninguna sesión gasta por encima del plan sin que lo decida el directo
 Repositorio local, sin remoto ni push; un commit por hito, nombrando los ficheros, nunca `-A`; sin coautoría de la IA; el hook `pre-commit` ejecuta `orden.mjs --staged`. Por qué: varias sesiones trabajan a la vez en el mismo vault y cada una guarda solo lo suyo; lo que no sale de la máquina no se filtra; el historial es la bitácora (los `docs/` no llevan relato histórico).
 
 ## Otras herramientas
-- **Búsqueda** (`sistema/buscar.mjs`): busca por palabras (FTS5 de SQLite) y por significado (con el modelo local `BAAI/bge-m3`, que se instala con `--instalar` en `~/.local/share/vg-ia/`) en `docs/`, `scripts/` y `anon/` de cada área y de la raíz; nunca en `fuentes/` ni `privado/`. El índice es local (`sistema/indice.local.db`, fuera de git). Sin el modelo, busca solo por palabras.
+- **Búsqueda** (`sistema/buscar.mjs`): busca por palabras (FTS5 de SQLite) y por significado (con el modelo local `BAAI/bge-m3`, que se instala con `--instalar` en `~/.local/share/vg-ia/`) en `docs/`, `scripts/` y `seudo/` de cada área y de la raíz; nunca en `fuentes/` ni `privado/`. El índice es local (`sistema/indice.local.db`, fuera de git). Sin el modelo, busca solo por palabras.
 - **Evidencia documental** (`sistema/evidencia.mjs`): guarda documentos descargados de la web como prueba, con huellas (hashes), sellos de tiempo RFC 3161 (ACCV y FreeTSA) y capturas en Wayback Machine. Solo cuando lo decides tú.
 - **Otras IA**: `.agents/skills` (en la raíz y en las áreas con skills) es un enlace a `.claude/skills`, para herramientas que lean `AGENTS.md`. Si falta: `mkdir -p .agents && ln -s ../.claude/skills .agents/skills`.
 
 ## Si algo falla
 - **El commit falla con un error de `orden.mjs`**: hay algo fuera de sitio. `node sistema/orden.mjs --todo` dice qué y dónde.
-- **Al arrancar sale `PRIVACIDAD:`**: el filtro de privacidad no carga. Comprueba la instalación (`node sistema/instalar-anon.mjs --comprobar` y `node sistema/privacidad/filtro.mjs --canario`). Si aún no quieres usarlo, desactiva sus hooks: quita `UserPromptSubmit`, `PreToolUse`, `PostToolUse` y `MessageDisplay` de los `hooks` de cada `.claude/settings.json` (para volver atrás, `git restore`).
+- **Al arrancar sale `PRIVACIDAD:`**: el filtro de privacidad no carga. Comprueba la instalación (`node sistema/instalar-seudonimizar.mjs --comprobar` y `node sistema/privacidad/filtro.mjs --canario`). Si aún no quieres usarlo, desactiva sus hooks: quita `UserPromptSubmit`, `PreToolUse`, `PostToolUse` y `MessageDisplay` de los `hooks` de cada `.claude/settings.json` (para volver atrás, `git restore`).
 - **El arranque se para hablando de una clave**: hay `ANTHROPIC_API_KEY` o `ANTHROPIC_AUTH_TOKEN` en el entorno. Quítala: el método funciona con la suscripción.
 - **El relevo no abre la sesión nueva**: sin Herdr, ábrela tú (`claude --dangerously-skip-permissions` en la misma carpeta). Con Herdr, mira si el área tiene cambios sin guardar (`git status`).
 - **Quieres deshacer algo**: `git log` para encontrar el commit y `git restore --source=<commit> -- <ruta>` para recuperar el fichero.

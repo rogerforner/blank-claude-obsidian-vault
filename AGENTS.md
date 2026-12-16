@@ -12,7 +12,7 @@ Lo que surja: `tareas.mjs nueva` (otra área: `--area` y aviso por el canal), `n
 
 ## Dónde va cada cosa
 - Raíz: `AGENTS.md`, `CLAUDE.md`, `README.md`, `tareas.db`, `sistema/`, `.claude/`.
-- Área: `AGENTS.md`, `CLAUDE.md`, `docs/` (viva, para operar sin IA), `fuentes/` (originales intocables), `anon/`, `scripts/`, `trabajo/<id>/`, `.claude/` y las carpetas que declare su `AGENTS.md`.
+- Área: `AGENTS.md`, `CLAUDE.md`, `docs/` (viva, para operar sin IA), `fuentes/` (originales intocables), `seudo/`, `scripts/`, `trabajo/<id>/`, `.claude/` y las carpetas que declare su `AGENTS.md`.
 - Nada más (ni colas ni estado en ficheros): lo exige `sistema/orden.mjs`.
 
 ## No leas lo que la tarea no pida
@@ -30,7 +30,7 @@ Lo repetitivo y determinista, una vez: skill `script-nuevo` (`scripts/<nombre>.m
 - **Segundo proveedor de IA apagado** (`PROVEEDOR_SECUNDARIO_IA=false`, con su deny): ni su CLI ni contenido; si una tarea lo pide, para y avisa.
 - **Sin credenciales de API** en el entorno ni en `.env`: se factura por API. Si el hook dice clave, para.
 - **Nunca `rm -rf`**; sin rutas absolutas en lo versionado (lo local, en ficheros ignorados).
-- **Datos personales**: los originales (`~/Documents/Archivo` por defecto) y el mapa (`~/.local/share/vg-ia/mapa.db`) no se leen; a la IA, solo `sistema/anon.mjs --archivo` (copia en `anon/`); vuelta, `desanon.mjs`. Los marcadores entre corchetes (`[DNI-n]`, iniciales) son datos reales sustituidos: cópialos tal cual, sin reconstruirlos.
+- **Datos personales**: los originales (`~/Documents/Archivo`) y el mapa (`~/.local/share/vg-ia/mapa.db`) no se leen; a la IA, solo `sistema/seudonimizar.mjs --archivo` (copia en `seudo/`); vuelta, `reidentificar.mjs`. Los marcadores entre corchetes (`[DNI-n]`, iniciales) son datos reales sustituidos: cópialos tal cual, sin reconstruirlos.
 - **Fuente primaria**: el documento real o lo medido manda; no propagues un importe, fecha o dato sin verificarlo, y acota a lo comprobado.
 - Lo que el director afirma de lo suyo **es un hecho**: no se marca ni se le contradice.
 - **Borradores de correo** a terceros solo si los pide. **Textos para pegar**, al portapapeles (`pbcopy`).

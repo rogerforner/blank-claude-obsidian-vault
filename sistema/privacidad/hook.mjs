@@ -52,8 +52,8 @@ async function principal(ev) {
 async function prueba(rojo) {
   const { bateria, afirma, tmp, limpiaTmp } = await import('../lib.mjs');
   const d = tmp();
-  const env = { ...process.env, VG_MAPA: path.join(d, 'mapa.db'), VG_ANON_CONFIG: path.join(d, 'config.json') };
-  fs.writeFileSync(env.VG_ANON_CONFIG, '{}');
+  const env = { ...process.env, VG_MAPA: path.join(d, 'mapa.db'), VG_SEUDO_CONFIG: path.join(d, 'config.json') };
+  fs.writeFileSync(env.VG_SEUDO_CONFIG, '{}');
   const roto = { ...env, VG_FILTRO: path.join(d, 'no-existe.mjs') };
   const h = (ev, obj, e = env, input) => {
     const r = spawnSync(process.execPath, [AQUI, ev], { input: input ?? JSON.stringify(obj), env: e, encoding: 'utf8' });

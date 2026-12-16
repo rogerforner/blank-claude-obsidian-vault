@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import { AVISO_BINARIO, desarma } from '../hooks/cuerpo.js'
 import { register } from '../hooks/register.js'
 
-// Solo datos ficticios: el DNI de dni(31415926) de sistema/anon/comun.mjs, calculado aqui con la misma letra de control.
+// Solo datos ficticios: el DNI de dni(31415926) de sistema/seudonimo/comun.mjs, calculado aqui con la misma letra de control.
 const DNI = '31415926' + 'TRWAGMYFPDXBNJZSQVHLCKE'[31415926 % 23]
 const MARCA = '[DNI-1]'
 const RETENIDO = '[retenido: el filtro de privacidad ha fallado]'

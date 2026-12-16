@@ -1,7 +1,7 @@
-"""servicio.py: el motor de anon (Presidio + spaCy) residente, en un socket Unix solo para este usuario.
+"""servicio.py: el motor de seudonimización (Presidio + spaCy) residente, en un socket Unix solo para este usuario.
 
 Carga los modelos una vez y responde lo mismo que motor.py, sin arrancar Python en cada llamada. Lo usa el filtro de privacidad
-(sistema/privacidad/filtro.mjs) para ver nombres, telefonos y direcciones nuevos. Lo controla sistema/anon/servicio.mjs.
+(sistema/privacidad/filtro.mjs) para ver nombres, telefonos y direcciones nuevos. Lo controla sistema/seudonimo/servicio.mjs.
 
 Protocolo: el cliente conecta, escribe un JSON y cierra su lado de escritura; el servicio responde un JSON y cierra.
   {"op": "ping"}                                   -> {"ok": true, "modelo": ..., "pid": ...}

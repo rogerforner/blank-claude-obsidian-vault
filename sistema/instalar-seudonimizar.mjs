@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// instalar-anon.mjs: prepara en esta maquina, fuera del vault, lo que necesita la anonimizacion (anon.mjs, desanon.mjs y los
+// instalar-seudonimizar.mjs: prepara en esta maquina, fuera del vault, lo que necesita la seudonimizacion (seudonimizar.mjs, reidentificar.mjs y los
 // hooks de privacidad): ~/.local/share/vg-ia/ (700), venv con Presidio, spaCy, phonenumbers y openpyxl/xlrd (Excel), el modelo es_core_news_lg (y, si se
 // pide, el catalan ca_core_news_lg) y un config.json de ejemplo (600). Comprueba las herramientas de conversion (pdftotext, textutil o pandoc). Idempotente.
 import fs from 'node:fs';
@@ -12,21 +12,21 @@ import { parsea, val, Uso, bateria, afirma, tmp, limpiaTmp, ejecuta } from './li
 const AQUI = fileURLToPath(import.meta.url);
 const PAQUETES = ['presidio-analyzer', 'presidio-anonymizer', 'spacy', 'phonenumbers', 'openpyxl', 'xlrd'];
 const MODELOS = ['es_core_news_lg', 'es_core_news_md'];
-// Catalan, opcional: el motor lo usa si esta (VG_ANON_MODELO_CA, por defecto ca_core_news_lg, respaldo ca_core_news_md). GPL 3.0: se descarga, no se redistribuye.
+// Catalan, opcional: el motor lo usa si esta (VG_SEUDO_MODELO_CA, por defecto ca_core_news_lg, respaldo ca_core_news_md). GPL 3.0: se descarga, no se redistribuye.
 const MODELOS_CA = ['ca_core_news_lg', 'ca_core_news_md'];
 const PYTHONS = ['python3.14', 'python3.13', 'python3.12', 'python3'];
 // Ademas del PATH, donde suele dejar Homebrew sus binarios. VG_INSTALAR_RUTAS solo lo usan las pruebas.
 const EXTRA = process.env.VG_INSTALAR_RUTAS !== undefined ? process.env.VG_INSTALAR_RUTAS.split(':').filter(Boolean) : ['/opt/homebrew/bin', '/usr/local/bin'];
 const CONFIG_EJEMPLO = { archivo: '~/Documents/Archivo', polizas: [], personas: [], conservar: [] };
 
-const AYUDA = 'Uso: node sistema/instalar-anon.mjs [--comprobar] [--python <ejecutable>] [--modelo es_core_news_lg|es_core_news_md]\n'
+const AYUDA = 'Uso: node sistema/instalar-seudonimizar.mjs [--comprobar] [--python <ejecutable>] [--modelo es_core_news_lg|es_core_news_md]\n'
   + '       [--modelo-ca ca_core_news_lg|ca_core_news_md]\n'
-  + '       node sistema/instalar-anon.mjs --prueba [--rojo] | --ayuda\n'
-  + '  Prepara, fuera del vault y una vez por maquina, lo que usan sistema/anon.mjs, desanon.mjs y sistema/privacidad/:\n'
+  + '       node sistema/instalar-seudonimizar.mjs --prueba [--rojo] | --ayuda\n'
+  + '  Prepara, fuera del vault y una vez por maquina, lo que usan sistema/seudonimizar.mjs, reidentificar.mjs y sistema/privacidad/:\n'
   + '    1) ~/.local/share/vg-ia/ con permisos 700 (si ya existe con otros, se los pone);\n'
   + '    2) venv en ~/.local/share/vg-ia/venv con ' + PAQUETES.join(', ') + ' (pip; necesita red);\n'
   + '    3) el modelo de spaCy (por defecto es_core_news_lg; es_core_news_md pesa menos y acierta menos) y, con --modelo-ca,\n'
-  + '       el catalan (ca_core_news_lg o ca_core_news_md; licencia GPL 3.0, se descarga y no se redistribuye); sin el, anon.mjs\n'
+  + '       el catalan (ca_core_news_lg o ca_core_news_md; licencia GPL 3.0, se descarga y no se redistribuye); sin el, seudonimizar.mjs\n'
   + '       trata el catalan solo con el modelo espanol y avisa: los nombres en catalan pueden escaparse;\n'
   + '    4) ~/.local/share/vg-ia/config.json de ejemplo (600) si no existe; si existe, no se toca:\n'
   + '       ' + JSON.stringify(CONFIG_EJEMPLO) + '\n'
@@ -37,7 +37,7 @@ const AYUDA = 'Uso: node sistema/instalar-anon.mjs [--comprobar] [--python <ejec
   + '  --modelo-ca M  instala tambien el modelo catalan M (ca_core_news_lg o ca_core_news_md); sin el, solo informa.\n'
   + '  --python P   Python para crear el venv (por defecto, el primero de ' + PYTHONS.join(', ') + ').\n'
   + '  Salida: una linea por paso ([OK], [HECHO], [FALTA], [AVISO]); 0 si todo esta listo, 1 si falta algo, 2 error de uso.\n'
-  + '  Despues: node sistema/anon.mjs --prueba y node sistema/privacidad/filtro.mjs --canario.';
+  + '  Despues: node sistema/seudonimizar.mjs --prueba y node sistema/privacidad/filtro.mjs --canario.';
 
 function busca(cmd) {
   if (cmd.includes('/')) return fs.existsSync(cmd) ? cmd : null;
@@ -114,7 +114,7 @@ export function instalar(argv) {
     else {
       const ca = MODELOS_CA.find(hay);
       if (ca) ok('modelo catalan ' + ca);
-      else aviso('sin modelo catalan (opcional): los nombres en catalan pueden escaparse; node sistema/instalar-anon.mjs --modelo-ca ca_core_news_lg (GPL 3.0)');
+      else aviso('sin modelo catalan (opcional): los nombres en catalan pueden escaparse; node sistema/instalar-seudonimizar.mjs --modelo-ca ca_core_news_lg (GPL 3.0)');
     }
   }
   // 4) config.json
@@ -124,18 +124,18 @@ export function instalar(argv) {
     try { archivo = JSON.parse(fs.readFileSync(cfg, 'utf8')).archivo || archivo; ok(rel(cfg) + ' (no se toca)'); }
     catch (e) { mal(rel(cfg) + ' no es JSON valido: ' + e.message); }
     if (modo(cfg) !== '600') { if (solo) mal(rel(cfg) + ' tiene permisos ' + modo(cfg) + ' (debe ser 600)'); else { fs.chmodSync(cfg, 0o600); hecho(rel(cfg) + ': permisos 600'); } }
-  } else if (solo) aviso('no hay ' + rel(cfg) + ' (sin el, anon.mjs usa ~/Documents/Archivo y ninguna poliza ni persona)');
+  } else if (solo) aviso('no hay ' + rel(cfg) + ' (sin el, seudonimizar.mjs usa ~/Documents/Archivo y ninguna poliza ni persona)');
   else if (fs.existsSync(dir)) { fs.writeFileSync(cfg, JSON.stringify(CONFIG_EJEMPLO, null, 2) + '\n', { mode: 0o600 }); fs.chmodSync(cfg, 0o600); hecho(rel(cfg) + ' de ejemplo (600): revisa "archivo", "polizas", "personas" y "conservar"'); }
   // 5) herramientas y Archivo
   if (busca('pdftotext')) ok('pdftotext'); else mal('falta pdftotext (PDF): brew install poppler (o el paquete poppler-utils)');
   const tu = busca('textutil'), pd = busca('pandoc');
-  if (tu || pd) ok((tu ? 'textutil' : 'pandoc') + ' (doc, docx, rtf, odt)'); else aviso('ni textutil (macOS) ni pandoc: anon.mjs solo leera PDF y texto (brew install pandoc)');
+  if (tu || pd) ok((tu ? 'textutil' : 'pandoc') + ' (doc, docx, rtf, odt)'); else aviso('ni textutil (macOS) ni pandoc: seudonimizar.mjs solo leera PDF y texto (brew install pandoc)');
   if (busca('brctl')) ok('brctl (originales desalojados de iCloud)'); else aviso('sin brctl (solo macOS): un original desalojado de iCloud no se descargara solo');
   const raiz = path.resolve(String(archivo).replace(/^~(?=$|\/)/, os.homedir()));
   if (!fs.existsSync(raiz)) aviso('no existe el Archivo (' + archivo + '): mkdir -p "' + archivo + '/00 Bandeja" o cambia "archivo" en config.json');
-  else if (!fs.existsSync(path.join(raiz, '00 Bandeja'))) aviso('el Archivo no tiene "00 Bandeja" (ahi deja desanon.mjs lo rehidratado): mkdir "' + archivo + '/00 Bandeja"');
+  else if (!fs.existsSync(path.join(raiz, '00 Bandeja'))) aviso('el Archivo no tiene "00 Bandeja" (ahi deja reidentificar.mjs lo rehidratado): mkdir "' + archivo + '/00 Bandeja"');
   else ok('Archivo y su bandeja (' + archivo + ')');
-  L.push(falta ? falta + ' paso(s) pendiente(s).' : 'Listo. Comprueba: node sistema/anon.mjs --prueba y node sistema/privacidad/filtro.mjs --canario');
+  L.push(falta ? falta + ' paso(s) pendiente(s).' : 'Listo. Comprueba: node sistema/seudonimizar.mjs --prueba y node sistema/privacidad/filtro.mjs --canario');
   return { texto: L.join('\n'), codigo: falta ? 1 : 0 };
 }
 
@@ -193,7 +193,7 @@ async function prueba(rojo) {
     ['errores de uso salen con 2', () => { const a = run(h1, ['--otra']), b = run(h1, ['--modelo', 'en_core_web_sm']), c = run(h1, ['--modelo-ca', 'es_core_news_lg']);
       afirma(a.code === 2 && b.code === 2 && c.code === 2 && /--modelo-ca: ca_core_news_lg o ca_core_news_md/.test(c.out), a.out + b.out + c.out); }],
   ];
-  await bateria('instalar-anon.mjs', casos, rojo);
+  await bateria('instalar-seudonimizar.mjs', casos, rojo);
   limpiaTmp(d);
 }
 
@@ -204,6 +204,6 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(AQUI
     else if (a.includes('--prueba')) await prueba(a.includes('--rojo'));
     else { const r = instalar(a); console.log(r.texto); process.exitCode = r.codigo; }
   } catch (e) {
-    if (e instanceof Uso) { console.error('instalar-anon.mjs: ' + e.message + '\n' + AYUDA); process.exitCode = 2; } else throw e;
+    if (e instanceof Uso) { console.error('instalar-seudonimizar.mjs: ' + e.message + '\n' + AYUDA); process.exitCode = 2; } else throw e;
   }
 }
