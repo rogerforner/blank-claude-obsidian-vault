@@ -356,7 +356,7 @@ Los hooks de privacidad están en el `.claude/settings.json` de la raíz y de ca
 - **En tu pantalla** (MessageDisplay): ves los datos reales en lugar de los marcadores; el historial y el modelo siguen con marcadores.
 - **Al arrancar** (SessionStart): `arranque.mjs` dice `filtro OK` o una línea `PRIVACIDAD:` si el filtro falla o faltan los hooks.
 
-**Nombres, teléfonos y direcciones que aún no están en el mapa:** los busca el motor de detección, que se queda cargado en segundo plano (el servicio de nombres), solo en el alcance de `ner` de `config.json`: por defecto, el correo de Gmail y Microsoft 365 y la lectura de documentos `.txt`, `.eml`, `.csv`, `.html`…; nunca código ni Bash. El motor carga una vez (unos 6 s y unos 2 GB de RAM) y escucha en un socket solo de tu usuario (`~/.local/share/vg-ia/presidio.sock`). En ese alcance, si no responde, la salida se retiene. Solo macOS (agente de launchd):
+**Nombres, teléfonos y direcciones que aún no están en el mapa:** los busca el motor de detección, que se queda cargado en segundo plano (el servicio de nombres), solo en el alcance de `ner` de `config.json`: por defecto, el correo de Gmail y Microsoft 365 la lectura de documentos `.txt`, `.eml`, `.csv`, `.html`… y lo que devuelve el navegador (`playwright-cli`); nunca código ni el resto de Bash. El motor carga una vez (unos 6 s y unos 2 GB de RAM) y escucha en un socket solo de tu usuario (`~/.local/share/vg-ia/presidio.sock`). En ese alcance, si no responde, la salida se retiene. Solo macOS (agente de launchd):
 ```
 node sistema/seudonimo/servicio.mjs --instalar    # arranca al iniciar sesión en el ordenador y se relanza si cae
 node sistema/seudonimo/servicio.mjs --estado      # «servicio OK (modelo, pid, RAM)» o «servicio KO: motivo»
@@ -374,7 +374,7 @@ node sistema/mod-privacidad/instalar.mjs --estado
 node sistema/mod-privacidad/instalar.mjs --desinstalar
 claude --plugin-dir sistema/mod-privacidad                                     # probarlo sin instalarlo
 ```
-`--instalar` enlaza `~/.local/share/vg-ia/lote.mjs` al filtro, da de alta el catálogo local y el plugin para tu usuario (terminal, Desktop y VS Code) y escribe `VG_MOD_BINARIOS` en `~/.claude/settings.json`: `dejar` (por defecto) envía imágenes y PDF tal cual; `retener` los retiene y la IA deja de verlos. Tras cambiar el mod, repite `--instalar` y reinicia las sesiones abiertas. Los nombres que escribes en el mensaje no se tapan (el mod usa el filtro sin el servicio de nombres).
+`--instalar` enlaza `~/.local/share/vg-ia/lote.mjs` al filtro, da de alta el catálogo local y el plugin para tu usuario (terminal, Desktop y VS Code) y escribe `VG_MOD_BINARIOS` en `~/.claude/settings.json`: `dejar` (por defecto) envía imágenes y PDF tal cual; `retener` los retiene y la IA deja de verlos. Tras cambiar el mod, repite `--instalar` y reinicia las sesiones abiertas. Los nombres que escribes en el mensaje no se tapan: el mod solo pide el servicio de nombres para lo que devuelve el navegador, y sin el servicio, eso se retiene.
 
 ### Qué protege y qué no
 Protege:

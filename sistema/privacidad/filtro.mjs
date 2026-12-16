@@ -217,6 +217,8 @@ export function fusiona(texto, tramos, extra) {
 }
 export const NER_HERRAMIENTAS = ['^mcp__claude_ai_Gmail__', '^mcp__claude_ai_Microsoft_365__'];
 export const NER_EXTENSIONES = ['.txt', '.text', '.eml', '.emlx', '.mbox', '.csv', '.tsv', '.rtf', '.html', '.htm', '.vcf', '.ics'];
+// Salida de un navegador (playwright-cli snapshot/eval): nombres de terceros en mayusculas que el mapa no conoce (#181).
+export const pareceNavegador = (s) => /\[ref=e\d+\]/.test(s);
 export const socketNer = () => process.env.VG_PRESIDIO_SOCK || path.join(os.homedir(), '.local', 'share', 'vg-ia', 'presidio.sock');
 // En el alcance: herramientas de "ner.herramientas" (expresiones) y Read de ficheros con extension de "ner.extensiones". "ner.activo": false lo apaga.
 export function alcanceNer(e, cfg) {
@@ -224,6 +226,7 @@ export function alcanceNer(e, cfg) {
   if (n.activo === false) return false;
   const tool = String(e.tool_name || '');
   if ((n.herramientas || NER_HERRAMIENTAS).some((r) => new RegExp(r).test(tool))) return true;
+  if (tool === 'Bash' && /playwright-cli/.test(String((e.tool_input || {}).command || ''))) return true;
   if (tool === 'Read') return (n.extensiones || NER_EXTENSIONES).includes(path.extname(String((e.tool_input || {}).file_path || '')).toLowerCase());
   return false;
 }
@@ -459,6 +462,9 @@ async function prueba(rojo) {
       const b64 = Buffer.from(('x' + s.dni1).repeat(80)).toString('base64');
       const r = hook('post', { hook_event_name: 'PostToolUse', tool_name: 'Read', tool_input: {}, tool_response: { type: 'image', file: { base64: b64, type: 'image/png' } } });
       afirma(r.code === 0 && r.stdout === '', r.out);
+    }],
+    ['alcance del servicio de nombres: Bash con playwright-cli si; Bash normal no', () => {
+      afirma(alcanceNer({ tool_name: 'Bash', tool_input: { command: 'playwright-cli snapshot' } }, {}) && !alcanceNer({ tool_name: 'Bash', tool_input: { command: 'ls' } }, {}) && pareceNavegador('- cell "x" [ref=e12]') && !pareceNavegador('[ref]'), 'alcance');
     }],
     ['post: los nombres ya conocidos del mapa se sustituyen (otra grafia, ~2)', () => {
       const db = new DatabaseSync(env.VG_MAPA);

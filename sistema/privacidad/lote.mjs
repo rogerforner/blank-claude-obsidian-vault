@@ -6,7 +6,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { bateria, afirma, tmp, limpiaTmp } from '../lib.mjs';
 import { dni, nie, ibanES } from '../seudonimo/comun.mjs';
-import { prepara, filtrar, recorre } from './filtro.mjs';
+import { prepara, filtrar, recorre, pideNer, noPersona, pareceNavegador } from './filtro.mjs';
+import { leeConfig } from '../seudonimo/comun.mjs';
 
 const AQUI = fileURLToPath(import.meta.url);
 const AYUDA = 'Uso: node sistema/privacidad/lote.mjs [--entrada FICHERO] | --prueba [--rojo] | --ayuda\n'
@@ -16,7 +17,7 @@ const AYUDA = 'Uso: node sistema/privacidad/lote.mjs [--entrada FICHERO] | --pru
   + '  Falla cerrado: cualquier error da salida 1 y stdout vacio. Con VG_MOD_PRUEBA=1 y sin VG_MAPA no toca el mapa real.\n'
   + '  --prueba [--rojo] | --ayuda.  Salida: 0 bien; 1 fallo.';
 
-function lote(a) {
+async function lote(a) {
   if (process.env.VG_MOD_PRUEBA === '1' && !process.env.VG_MAPA) throw new Error('en pruebas no se toca el mapa real');
   let texto;
   const i = a.indexOf('--entrada');
@@ -26,10 +27,23 @@ function lote(a) {
     try { texto = fs.readFileSync(f, 'utf8'); } finally { try { fs.unlinkSync(f); } catch { /* nada */ } }
   } else texto = fs.readFileSync(0, 'utf8');
   const valor = JSON.parse(texto);
+  // Salida de navegador: nombres nuevos con el servicio de nombres, como el hook PostToolUse (#181). Sin servicio, falla cerrado.
+  const extra = new Map();
+  const nav = [];
+  recorre(valor, (s) => { if (pareceNavegador(s)) nav.push(s); return s; });
+  if (nav.length) {
+    const cfg = leeConfig();
+    const limite = Date.now() + 15000;
+    for (const s of new Set(nav)) {
+      const queda = limite - Date.now();
+      if (queda < 200) throw new Error('el servicio de nombres no ha terminado a tiempo');
+      extra.set(s, (await pideNer({ op: 'analiza', texto: s, personas: [], polizas: cfg.polizas, conservar: cfg.conservar }, queda)).spans.filter((x) => !(x.tipo === 'PER' && noPersona(x.valor, cfg))));
+    }
+  }
   const cx = prepara();
   try {
     let n = 0;
-    const [nuevo] = recorre(valor, (s) => { const r = filtrar(s, cx).salida; if (r !== s) n++; return r; });
+    const [nuevo] = recorre(valor, (s) => { const r = filtrar(s, cx, extra.get(s)).salida; if (r !== s) n++; return r; });
     return JSON.stringify({ valor: nuevo, cambiado: n }) + '\n';
   } finally { cx.cierra(); }
 }
@@ -48,6 +62,13 @@ async function prueba(rojo) {
   const D = dni(31415926), N = nie('Y', 2718281), I = ibanES('21000418450200051332');
   const b64 = 'QUJD'.repeat(200);
   const casos = [
+    ['salida de navegador sin servicio de nombres: falla cerrado (salida 1, nada por stdout); texto normal, sin servicio', () => {
+      const sin = { VG_MAPA: mapa, VG_PRESIDIO_SOCK: path.join(d, 'no-hay.sock') };
+      const r = run([], JSON.stringify({ stdout: '- generic [ref=e41]: texto' }), sin);
+      afirma(r.code === 1 && r.stdout === '', 'salida ' + r.code + ' ' + r.stdout);
+      const n = run([], JSON.stringify({ stdout: 'sin refs de navegador' }), sin);
+      afirma(n.code === 0 && JSON.parse(n.stdout).cambiado === 0, 'normal ' + n.code + ' ' + n.err);
+    }],
     ['DNI e IBAN ficticios dan marcador', () => {
       const r = run([], JSON.stringify({ a: 'dni ' + D + ' y ' + N, b: ['iban ' + I] }));
       afirma(r.code === 0, 'salida ' + r.code + ' ' + r.err);
@@ -90,5 +111,5 @@ const a = process.argv.slice(2);
 try {
   if (a.includes('--ayuda')) console.log(AYUDA);
   else if (a.includes('--prueba')) await prueba(a.includes('--rojo'));
-  else process.stdout.write(lote(a));
+  else process.stdout.write(await lote(a));
 } catch (e) { console.error('lote: ' + (e && e.message ? e.message : String(e))); process.exitCode = 1; }
