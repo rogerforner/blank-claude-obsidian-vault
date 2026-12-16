@@ -228,7 +228,7 @@ Los commits se hacen nombrando los ficheros (`git add <rutas>` y `git commit -m 
 │   ├── arranque.mjs          hook de arranque: fecha, rol, cuenta, filtro de privacidad y tarea siguiente
 │   ├── relevo.mjs            relevo de sesiones por Herdr
 │   ├── buscar.mjs            búsqueda por palabras y por significado en docs/, scripts/ y seudo/
-│   ├── seudonimizar.mjs, seudo/       seudonimización de originales y motor de detección (seudo/servicio.mjs lo deja cargado)
+│   ├── seudonimizar.mjs, seudonimo/   seudonimización de originales, motor de detección (seudonimo/servicio.mjs lo deja cargado) y OCR de fotos (seudonimo/ocr.swift)
 │   ├── reidentificar.mjs           vuelta de lo seudonimizado a datos reales, fuera del vault
 │   ├── privacidad/           hooks de privacidad (hook.mjs), su lógica (filtro.mjs) y el adaptador del mod (lote.mjs)
 │   ├── mod-privacidad/       mod de Claude Code que seudonimiza todo lo que sale hacia el modelo (opcional)
@@ -340,7 +340,7 @@ node ../../sistema/seudonimizar.mjs --archivo "01 Hogar/factura-luz.pdf"     # -
 node ../../sistema/seudonimizar.mjs --archivo "<ruta>" --area <otra área>   # la copia va a otra área
 node ../../sistema/seudonimizar.mjs <fichero> --salida seudo/x.md             # un fichero cualquiera
 ```
-Admite PDF, texto (txt, md, csv, tsv, json), correo (eml), documentos (docx, doc, rtf, odt, html) y hojas de Excel (xls, xlsx), como los extractos bancarios: cada hoja sale como una sección, con una fila por línea. La copia empieza con `origen: Archivo/<ruta>` y la fecha. El informe dice cuántas sustituciones hizo de cada tipo. Si después de sustituir queda un DNI/NIE, un IBAN, una tarjeta, un teléfono o un correo sin cambiar, sale con 1 y no escribe la copia. Si el original está en iCloud y no descargado, lo descarga con `brctl` y espera (solo macOS).
+Admite PDF, texto (txt, md, csv, tsv, json), correo (eml), documentos (docx, doc, rtf, odt, html) hojas de Excel (xls, xlsx), como los extractos bancarios (cada hoja sale como una sección, con una fila por línea), y fotos (jpg, png, heic) de hojas impresas o escritas a mano, que se leen con el reconocimiento de texto de macOS sin salir del ordenador (solo macOS; necesita las herramientas de línea de órdenes de Xcode: `xcode-select --install`). El texto de una foto puede tener errores de lectura: los importes y las fechas se confirman con el original. La copia empieza con `origen: Archivo/<ruta>` y la fecha. El informe dice cuántas sustituciones hizo de cada tipo. Si después de sustituir queda un DNI/NIE, un IBAN, una tarjeta, un teléfono o un correo sin cambiar, sale con 1 y no escribe la copia. Si el original está en iCloud y no descargado, lo descarga con `brctl` y espera (solo macOS).
 
 **Volver a datos reales:**
 ```
@@ -390,7 +390,7 @@ No protege:
 - lo ya enviado: leer un fichero ya lo manda al proveedor;
 - un hook que pase de su tiempo (15 s) no puede bloquear; además, cada llamada suma unos 100 ms de arranque de Node.
 
-Solo macOS: `textutil` (en Linux, pandoc), `brctl` y la descarga de originales de iCloud, `pbcopy` (`reidentificar.mjs --portapapeles`), el servicio de nombres, las rutas de Homebrew `/opt/homebrew/bin` y la prohibición de `~/Library/Mobile Documents/com~apple~CloudDocs/Documents/Archivo`.
+Solo macOS: el reconocimiento de texto de las fotos, `textutil` (en Linux, pandoc), `brctl` y la descarga de originales de iCloud, `pbcopy` (`reidentificar.mjs --portapapeles`), el servicio de nombres, las rutas de Homebrew `/opt/homebrew/bin` y la prohibición de `~/Library/Mobile Documents/com~apple~CloudDocs/Documents/Archivo`.
 
 ## Sesiones con Herdr (opcional)
 Herdr es un multiplexor de terminal para agentes de IA: un programa que reúne varias sesiones en pestañas. El método usa un espacio de trabajo para el vault y una pestaña por coordinador: el general en la raíz y cada área en su carpeta. No es obligatorio; sin él, abres y cierras las sesiones a mano.

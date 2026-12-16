@@ -20,7 +20,7 @@ const AYUDA = 'Uso: node sistema/seudonimizar.mjs --archivo <ruta en el Archivo>
   + '               <area>/seudo/<nombre>.md con frontmatter "origen: Archivo/R" y la fecha. Un <original> que cae dentro\n'
   + '               del Archivo se trata igual. La raiz del Archivo: clave "archivo" de config.json (por defecto ~/Documents/Archivo).\n'
   + '  --area A     area de destino (ejemplo/area, general...); por defecto, la del directorio de trabajo\n'
-  + '  Convierte el original (pdf, txt, md, csv, tsv, json, eml, docx, doc, rtf, odt, html, xls, xlsx) a texto y sustituye lo que permite suplantar:\n'
+  + '  Convierte el original (pdf, txt, md, csv, tsv, json, eml, docx, doc, rtf, odt, html, xls, xlsx; jpg, png y heic con el OCR de macOS) a texto y sustituye lo que permite suplantar:\n'
   + '    nombres y apellidos (tambien en mayusculas, en castellano y en catalan, con tratamientos Sr./Sra., En/Na/N\') -> iniciales [A. B.] (-2 si chocan);\n'
   + '    DNI/NIE validos (tambien sin el cero inicial, con ceros de mas o partidos por espacios, puntos o guiones; O/I leidos como 0/1) -> [DNI-n]; tarjeta sanitaria [CIP-n],\n'
   + '    NSS [NSS-n], pasaporte [PAS-n]; IBAN valido [IBAN-n ···1234]; tarjeta (Luhn) [TARJ-n ···1234]; poliza, contrato,\n'
@@ -143,14 +143,21 @@ function hoja(ruta) {
   if (r.status !== 0) throw new Error('no se puede leer la hoja de calculo: ' + String(r.stderr || '').trim().split('\n').pop() + ' (pip install openpyxl xlrd en el venv)');
   return r.stdout;
 }
+// Fotos de hojas impresas o manuscritas: OCR local de macOS (Vision) con sistema/seudonimo/ocr.swift. Nada sale del equipo.
+function ocr(ruta) {
+  const r = spawnSync('xcrun', ['swift', path.join(path.dirname(AQUI), 'seudonimo', 'ocr.swift'), ruta], { encoding: 'utf8', maxBuffer: 1 << 26 });
+  if (r.status !== 0) throw new Error('no se puede leer la imagen con el OCR de macOS: ' + String(r.stderr || r.error || '').trim().split('\n').pop());
+  return '<!-- texto de una imagen por OCR: puede tener errores de lectura; los importes y fechas se confirman con el original -->\n' + r.stdout;
+}
 export function aTexto(ruta) {
   const ext = path.extname(ruta).toLowerCase();
   if (ext === '.pdf') return pdf(ruta);
   if (ext === '.eml') return eml(fs.readFileSync(ruta));
   if (['.docx', '.doc', '.rtf', '.odt', '.html', '.htm', '.webarchive'].includes(ext)) return documento(ruta);
   if (['.xlsx', '.xlsm', '.xls'].includes(ext)) return hoja(ruta);
+  if (['.jpg', '.jpeg', '.png', '.heic', '.heif', '.tif', '.tiff'].includes(ext)) return ocr(ruta);
   if (['.txt', '.md', '.csv', '.tsv', '.json', '.xml', '.yaml', '.yml', ''].includes(ext)) return sinBom(decodifica(fs.readFileSync(ruta)));
-  throw new Uso('formato no admitido: ' + ext + ' (pdf, txt, md, csv, tsv, json, eml, docx, doc, rtf, odt, html, xls, xlsx)');
+  throw new Uso('formato no admitido: ' + ext + ' (pdf, txt, md, csv, tsv, json, eml, docx, doc, rtf, odt, html, xls, xlsx, jpg, png, heic)');
 }
 
 // ---------- barrido de residuos ----------
@@ -458,6 +465,13 @@ async function prueba(rojo) {
       const c = w('e.csv', 'Fecha;Concepto;Importe\n01/12/2026;Bizum a Anselmo Quiros Batet;-12,00\n');
       const rc = a([c]);
       afirma(rc.code === 0 && /01\/12\/2026;Bizum a \[A\. Q\. B\.(~\d)?\];-12,00/.test(rc.stdout), rc.out);
+    }],
+    ['imagen (OCR de macOS): texto leído y sustituido', () => {
+      w('o.pdf', pdfSintetico(['Gastos fijos de Anselmo Quiros Batet', 'Luz 45,30 euros', 'DNI ' + s.dni1]));
+      const cv = spawnSync('sips', ['-s', 'format', 'png', '-Z', '1600', path.join(d, 'o.pdf'), '--out', path.join(d, 'o.png')], { encoding: 'utf8' });
+      afirma(cv.status === 0, 'sips no convierte el PDF a PNG');
+      const r = a([path.join(d, 'o.png')]);
+      afirma(r.code === 0 && /Luz 45,30/.test(r.stdout) && /\[DNI-1\]/.test(r.stdout) && !r.stdout.includes(s.dni1) && !/Quiros/.test(r.stdout), r.out);
     }],
     ['docx (textutil)', () => {
       const t = w('w.txt', 'Titular: Brígida Ortuño Llácer, DNI ' + s.dni2 + '.\n');
