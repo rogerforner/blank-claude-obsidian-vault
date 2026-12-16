@@ -20,7 +20,7 @@ const AYUDA = 'Uso: node sistema/anon.mjs --archivo <ruta en el Archivo> [--area
   + '               <area>/anon/<nombre>.md con frontmatter "origen: Archivo/R" y la fecha. Un <original> que cae dentro\n'
   + '               del Archivo se trata igual. La raiz del Archivo: clave "archivo" de config.json (por defecto ~/Documents/Archivo).\n'
   + '  --area A     area de destino (ejemplo/area, general...); por defecto, la del directorio de trabajo\n'
-  + '  Convierte el original (pdf, txt, md, eml, docx, doc, rtf, odt, html) a texto y sustituye lo que permite suplantar:\n'
+  + '  Convierte el original (pdf, txt, md, csv, tsv, json, eml, docx, doc, rtf, odt, html, xls, xlsx) a texto y sustituye lo que permite suplantar:\n'
   + '    nombres y apellidos (tambien en mayusculas, en castellano y en catalan, con tratamientos Sr./Sra., En/Na/N\') -> iniciales [A. B.] (-2 si chocan);\n'
   + '    DNI/NIE validos (tambien sin el cero inicial, con ceros de mas o partidos por espacios, puntos o guiones; O/I leidos como 0/1) -> [DNI-n]; tarjeta sanitaria [CIP-n],\n'
   + '    NSS [NSS-n], pasaporte [PAS-n]; IBAN valido [IBAN-n ···1234]; tarjeta (Luhn) [TARJ-n ···1234]; poliza, contrato,\n'
@@ -34,7 +34,7 @@ const AYUDA = 'Uso: node sistema/anon.mjs --archivo <ruta en el Archivo> [--area
   + '    {"archivo": "~/Documents/Archivo", "polizas": [regex...], "personas": ["Nombre Apellido"...], "conservar": ["palabra..."]}\n'
   + '  Mapa codigo<->real: ~/.local/share/vg-ia/mapa.db (600). La IA no lo lee; para volver: node sistema/desanon.mjs.\n'
   + '  Informe: sustituciones por tipo y barrido de residuos (DNI/NIE tambien sin cero o partidos, con letra valida; IBAN, tarjeta, telefono, correo). Con residuos sale 1 sin escribir.\n'
-  + '  Entorno: venv de Python en ~/.local/share/vg-ia/venv (instalacion en README.md, "Anonimizar") y pdftotext para PDF.\n'
+  + '  Entorno: venv de Python en ~/.local/share/vg-ia/venv (instalacion en README.md, "Anonimizar"), pdftotext para PDF y openpyxl/xlrd para Excel.\n'
   + '  --prueba [--rojo] | --ayuda.  Salida: 0 bien; 1 residuos o fallo; 2 error de uso.';
 
 // ---------- del original a texto ----------
@@ -104,13 +104,53 @@ function eml(buf) {
   const texto = (acc.plano.length ? acc.plano : acc.html).join('\n\n').replace(/\r\n/g, '\n').trim();
   return cab.join('\n') + '\n\n' + texto + '\n' + acc.adjuntos.map((a) => '\n[adjunto: ' + a + ']').join('');
 }
+// Hojas de calculo (extractos bancarios): cada hoja como "## nombre" y una fila por linea con columnas separadas por tabulador.
+// Algunos bancos exportan HTML con extension .xls: se trata como documento.
+const HOJA_PY = [
+  'import sys, datetime',
+  'p = sys.argv[1]; out = []',
+  'def v(c):',
+  '    if c is None: return ""',
+  '    if isinstance(c, datetime.datetime): return c.strftime("%Y-%m-%d") if (c.hour, c.minute, c.second) == (0, 0, 0) else c.isoformat(sep=" ")',
+  '    if isinstance(c, float) and c.is_integer(): return str(int(c))',
+  '    return str(c).strip()',
+  'def fila(cs):',
+  '    cs = [v(c) for c in cs]',
+  '    if any(cs): out.append("\\t".join(cs).rstrip("\\t"))',
+  'if p.lower().endswith((".xlsx", ".xlsm")):',
+  '    import openpyxl',
+  '    wb = openpyxl.load_workbook(p, read_only=True, data_only=True)',
+  '    for ws in wb.worksheets:',
+  '        out.append("## " + ws.title)',
+  '        for r in ws.iter_rows(values_only=True): fila(r)',
+  'else:',
+  '    import xlrd',
+  '    wb = xlrd.open_workbook(p)',
+  '    for sh in wb.sheets():',
+  '        out.append("## " + sh.name)',
+  '        for r in range(sh.nrows):',
+  '            cs = []',
+  '            for c in sh.row(r):',
+  '                if c.ctype == xlrd.XL_CELL_DATE: cs.append(xlrd.xldate.xldate_as_datetime(c.value, wb.datemode))',
+  '                else: cs.append(c.value)',
+  '            fila(cs)',
+  'sys.stdout.write("\\n".join(out) + "\\n")',
+].join('\n');
+function hoja(ruta) {
+  const cab = fs.readFileSync(ruta).subarray(0, 512).toString('latin1');
+  if (/^\s*</.test(cab)) return documento(ruta);
+  const r = spawnSync(PYTHON, ['-I', '-c', HOJA_PY, ruta], { encoding: 'utf8', maxBuffer: 1 << 28 });
+  if (r.status !== 0) throw new Error('no se puede leer la hoja de calculo: ' + String(r.stderr || '').trim().split('\n').pop() + ' (pip install openpyxl xlrd en el venv)');
+  return r.stdout;
+}
 export function aTexto(ruta) {
   const ext = path.extname(ruta).toLowerCase();
   if (ext === '.pdf') return pdf(ruta);
   if (ext === '.eml') return eml(fs.readFileSync(ruta));
   if (['.docx', '.doc', '.rtf', '.odt', '.html', '.htm', '.webarchive'].includes(ext)) return documento(ruta);
+  if (['.xlsx', '.xlsm', '.xls'].includes(ext)) return hoja(ruta);
   if (['.txt', '.md', '.csv', '.tsv', '.json', '.xml', '.yaml', '.yml', ''].includes(ext)) return sinBom(decodifica(fs.readFileSync(ruta)));
-  throw new Uso('formato no admitido: ' + ext + ' (pdf, txt, md, eml, docx, doc, rtf, odt, html)');
+  throw new Uso('formato no admitido: ' + ext + ' (pdf, txt, md, csv, tsv, json, eml, docx, doc, rtf, odt, html, xls, xlsx)');
 }
 
 // ---------- barrido de residuos ----------
@@ -407,6 +447,17 @@ async function prueba(rojo) {
         + 'MIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\nTel=C3=A9fono: 612 345 678. Importe 99,90 =E2=82=AC.\r\n');
       const r = a([path.join(d, 'm.eml')]);
       afirma(r.code === 0 && /^De: \[A\. Q\. B\.(~\d)?\] <\[EMAIL-1\]>$/m.test(r.stdout) && /Asunto: Póliza renovada/.test(r.stdout) && /Teléfono: \[TEL-1\]\. Importe 99,90 €/.test(r.stdout), r.out);
+    }],
+    ['xlsx y csv de un extracto: columnas por tabulador, IBAN y nombre sustituidos, importes y fechas intactos', () => {
+      const x = path.join(d, 'e.xlsx');
+      const py = 'import openpyxl, datetime, sys\nwb = openpyxl.Workbook(); ws = wb.active; ws.title = "Movimientos"\nws.append(["Fecha", "Concepto", "Importe"])\nws.append([datetime.datetime(2026, 12, 1), "TRANSF. A Anselmo Quiros Batet " + sys.argv[2], -45.5])\nwb.save(sys.argv[1])';
+      const cv = spawnSync(PYTHON, ['-I', '-c', py, x, s.iban1]);
+      afirma(cv.status === 0, 'openpyxl no crea el xlsx: ' + cv.stderr);
+      const r = a([x]);
+      afirma(r.code === 0 && /^## Movimientos$/m.test(r.stdout) && /^2026-12-01\tTRANSF\. A \[A\. Q\. B\.(~\d)?\] \[IBAN-\d+ ···\d{4}\]\t-45\.5$/m.test(r.stdout) && !r.stdout.includes(s.iban1), r.out);
+      const c = w('e.csv', 'Fecha;Concepto;Importe\n01/12/2026;Bizum a Anselmo Quiros Batet;-12,00\n');
+      const rc = a([c]);
+      afirma(rc.code === 0 && /01\/12\/2026;Bizum a \[A\. Q\. B\.(~\d)?\];-12,00/.test(rc.stdout), rc.out);
     }],
     ['docx (textutil)', () => {
       const t = w('w.txt', 'Titular: Brígida Ortuño Llácer, DNI ' + s.dni2 + '.\n');

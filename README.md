@@ -282,7 +282,7 @@ node sistema/instalar-anon.mjs               # lo instala
 ```
 Si lo repites, solo hace lo que falte. Lo que hace:
 - crea `~/.local/share/vg-ia/`, accesible solo para tu usuario;
-- crea ahí un entorno de Python (`venv`) con Presidio (`presidio-analyzer`, `presidio-anonymizer`), `spacy` y `phonenumbers`;
+- crea ahí un entorno de Python (`venv`) con Presidio (`presidio-analyzer`, `presidio-anonymizer`), `spacy`, `phonenumbers` y, para leer hojas de Excel, `openpyxl` y `xlrd`;
 - descarga el modelo de español de spaCy `es_core_news_lg` (con `--modelo es_core_news_md` ocupa menos y acierta menos) y, si lo pides con `--modelo-ca ca_core_news_lg` (o `ca_core_news_md`), el de catalán;
 - escribe un `config.json` de ejemplo si no hay ninguno;
 - comprueba `pdftotext`, `textutil` o pandoc, `brctl` y el Archivo.
@@ -291,7 +291,7 @@ A mano sería:
 ```
 mkdir -p ~/.local/share/vg-ia && chmod 700 ~/.local/share/vg-ia
 python3.14 -m venv ~/.local/share/vg-ia/venv
-~/.local/share/vg-ia/venv/bin/pip install presidio-analyzer presidio-anonymizer spacy phonenumbers
+~/.local/share/vg-ia/venv/bin/pip install presidio-analyzer presidio-anonymizer spacy phonenumbers openpyxl xlrd
 ~/.local/share/vg-ia/venv/bin/python -m spacy download es_core_news_lg
 ~/.local/share/vg-ia/venv/bin/python -m spacy download ca_core_news_lg   # opcional: catalán
 ```
@@ -339,7 +339,7 @@ node ../../sistema/anon.mjs --archivo "01 Hogar/factura-luz.pdf"     # -> anon/f
 node ../../sistema/anon.mjs --archivo "<ruta>" --area <otra área>   # la copia va a otra área
 node ../../sistema/anon.mjs <fichero> --salida anon/x.md             # un fichero cualquiera
 ```
-La copia empieza con `origen: Archivo/<ruta>` y la fecha. El informe dice cuántas sustituciones hizo de cada tipo. Si después de sustituir queda un DNI/NIE, un IBAN, una tarjeta, un teléfono o un correo sin cambiar, sale con 1 y no escribe la copia. Si el original está en iCloud y no descargado, lo descarga con `brctl` y espera (solo macOS).
+Admite PDF, texto (txt, md, csv, tsv, json), correo (eml), documentos (docx, doc, rtf, odt, html) y hojas de Excel (xls, xlsx), como los extractos bancarios: cada hoja sale como una sección, con una fila por línea. La copia empieza con `origen: Archivo/<ruta>` y la fecha. El informe dice cuántas sustituciones hizo de cada tipo. Si después de sustituir queda un DNI/NIE, un IBAN, una tarjeta, un teléfono o un correo sin cambiar, sale con 1 y no escribe la copia. Si el original está en iCloud y no descargado, lo descarga con `brctl` y espera (solo macOS).
 
 **Volver a datos reales:**
 ```

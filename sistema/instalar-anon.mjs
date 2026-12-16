@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // instalar-anon.mjs: prepara en esta maquina, fuera del vault, lo que necesita la anonimizacion (anon.mjs, desanon.mjs y los
-// hooks de privacidad): ~/.local/share/vg-ia/ (700), venv con Presidio, spaCy y phonenumbers, el modelo es_core_news_lg (y, si se
+// hooks de privacidad): ~/.local/share/vg-ia/ (700), venv con Presidio, spaCy, phonenumbers y openpyxl/xlrd (Excel), el modelo es_core_news_lg (y, si se
 // pide, el catalan ca_core_news_lg) y un config.json de ejemplo (600). Comprueba las herramientas de conversion (pdftotext, textutil o pandoc). Idempotente.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { parsea, val, Uso, bateria, afirma, tmp, limpiaTmp, ejecuta } from './lib.mjs';
 
 const AQUI = fileURLToPath(import.meta.url);
-const PAQUETES = ['presidio-analyzer', 'presidio-anonymizer', 'spacy', 'phonenumbers'];
+const PAQUETES = ['presidio-analyzer', 'presidio-anonymizer', 'spacy', 'phonenumbers', 'openpyxl', 'xlrd'];
 const MODELOS = ['es_core_news_lg', 'es_core_news_md'];
 // Catalan, opcional: el motor lo usa si esta (VG_ANON_MODELO_CA, por defecto ca_core_news_lg, respaldo ca_core_news_md). GPL 3.0: se descarga, no se redistribuye.
 const MODELOS_CA = ['ca_core_news_lg', 'ca_core_news_md'];
@@ -91,7 +91,7 @@ export function instalar(argv) {
     }
   }
   if (fs.existsSync(py)) {
-    const imp = () => corre(py, ['-c', 'import presidio_analyzer, presidio_anonymizer, spacy, phonenumbers']).ok;
+    const imp = () => corre(py, ['-c', 'import presidio_analyzer, presidio_anonymizer, spacy, phonenumbers, openpyxl, xlrd']).ok;
     if (imp()) ok('paquetes en el venv (' + PAQUETES.join(', ') + ')');
     else if (solo) mal('faltan paquetes en el venv: ' + PAQUETES.join(', '));
     else {
@@ -173,7 +173,7 @@ async function prueba(rojo) {
     ['instala: directorio 700, venv, paquetes, modelo y config.json 600; sale 0', () => { const r = run(h1);
       const cfg = path.join(vg(h1), 'config.json'); const c = fs.existsSync(cfg) ? JSON.parse(fs.readFileSync(cfg, 'utf8')) : {};
       afirma(r.code === 0 && modo(vg(h1)) === '700' && fs.existsSync(path.join(vg(h1), 'venv', 'bin', 'python')) && modo(cfg) === '600' && c.archivo === '~/Documents/Archivo'
-        && /-m pip install --upgrade presidio-analyzer presidio-anonymizer spacy phonenumbers/.test(llamadas()) && /-m spacy download es_core_news_lg/.test(llamadas()) && !/download ca_core/.test(llamadas())
+        && /-m pip install --upgrade presidio-analyzer presidio-anonymizer spacy phonenumbers openpyxl xlrd/.test(llamadas()) && /-m spacy download es_core_news_lg/.test(llamadas()) && !/download ca_core/.test(llamadas())
         && /\[AVISO\] sin modelo catalan .*--modelo-ca ca_core_news_lg/.test(r.out) && /\nListo\./.test(r.out), r.out); }],
     ['--comprobar --modelo-ca sin el catalan: [FALTA] y sale 1 sin descargar', () => { const antes = llamadas(); const r = run(h1, ['--comprobar', '--modelo-ca', 'ca_core_news_lg']);
       afirma(r.code === 1 && /\[FALTA\] falta el modelo de spaCy ca_core_news_lg/.test(r.out) && !/download/.test(llamadas().slice(antes.length)), r.out); }],
